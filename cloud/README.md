@@ -1,0 +1,247 @@
+# Cloud deployment (`cloud/`)
+
+The OCI side of this project. The local Windows stack lives in `paperless/` and is
+never modified for cloud work.
+
+## Current state
+
+| | |
+|---|---|
+| Tenancy | `<your-tenancy>` |
+| Home region | `us-chicago-1` (ORD) |
+| Compartment | `paperless` |
+| Network | `paperless-vcn` 10.0.0.0/16, subnet 10.0.1.0/24 |
+| Ingress | TCP 22, 80, 443 from 0.0.0.0/0 |
+| Instance | `paperless`, `VM.Standard.E5.Flex` 1 OCPU / 6 GB |
+| Public IP | <vm-public-ip> — in `resources.md` (gitignored) and `scripts/00-config.ps1` |
+| Boot volume | 50 GB (archive lives here — see TBD below) |
+| Stack | 7 containers up, deployed to `/opt/paperless` (compose file `docker-compose.yml` there) |
+| Public URL | **https://kenidocs.duckdns.org** (Caddy + Let's Encrypt, auto-renew) |
+| Workflow | *Auto OCR + Title* (Document Added → tag `ocr-title`); created by `scripts/setup-workflow.py` |
+| Semantic search | **https://kenidocs.duckdns.org/semantic/** — same login as Paperless |
+
+`resources.md` (gitignored) holds the exact OCIDs and the VM's public IP;
+regenerate it with `scripts/9-inventory.ps1`.
+
+## Deploy procedure
+
+Two phases, because the DRF API token cannot exist until paperless-ngx has run once.
+
+```powershell
+# 1. upload sources, compose file and .env
+tar -czf deploy.tar.gz --exclude=.venv --exclude=__pycache__ --exclude=tests `
+  -C paperless keypool semantic-search prompts config scripts gemini-ocr-models.api
+scp -i $key deploy.tar.gz docker-compose.cloud.yml .env.cloud gemini.api ubuntu@<ip>:~/deploy/
+# 2. lay out /opt/paperless, then:
+ssh -i $key ubuntu@<ip> 'cd /opt/paperless && bash 6-deploy-stack.sh core'
+# 3. create the token, put it in /opt/paperless/.env, then:
+ssh -i $key ubuntu@<ip> 'cd /opt/paperless && bash 6-deploy-stack.sh full'
+```
+
+Nothing is published on `0.0.0.0`: every port is bound to `127.0.0.1`, reachable
+over an SSH tunnel until Caddy is added.
+
+### After every fresh deploy, fix these (they do not survive a Windows tar)
+
+```bash
+sudo chown -R ubuntu:ubuntu /opt/paperless/{consume,export,db}
+sudo chown -R 0:0 /opt/paperless/db && sudo chmod -R 777 /opt/paperless/db
+chmod +x /opt/paperless/scripts/fix-orientation.py /opt/paperless/scripts/orientation.py
+```
+
+Then recreate the workflow and restart the webserver:
+
+```bash
+python3 scripts/setup-workflow.py
+docker compose restart webserver
+```
+
+See `gotchas/cloud-stack.md` for why each one is needed.
+
+```powershell
+# <vm-public-ip> is in cloud/resources.md (gitignored) or $VmPublicIp in scripts/00-config.ps1
+ssh -i $HOME\.ssh\oci_paperless -L 8000:127.0.0.1:8000 ubuntu@<vm-public-ip>
+# then browse http://localhost:8000
+```
+
+## Cost status
+
+This instance is **not** Always Free. It is `VM.Standard.E5.Flex`, running on the
+30-day trial credits (~$0.62/day).
+
+- **Trial ends 2026-12-30.** From Dec 31 it bills roughly **$18/month**.
+- Before then: either migrate to a free A1 instance, or run
+  `scripts/9-teardown.ps1 -Force`.
+- Only `VM.Standard.A1.Flex` and `VM.Standard.E2.1.Micro` are Always Free.
+  `2-create-instance.ps1` refuses a paid shape unless `-AllowPaidShape` is passed.
+
+Always Free limits (what the final free deployment must stay within):
+[../docs/always-free.md](../docs/always-free.md).
+
+## Scripts
+
+Run from `cloud/scripts`. Each is idempotent; re-running is a no-op.
+
+| Script | Runs on | Purpose |
+|---|---|---|
+| `00-config.example.ps1` | - | Template; copy to `00-config.ps1` (gitignored) |
+| `oci-auth.ps1` | Windows | DPAPI passphrase store + `Invoke-Oci` |
+| `OciCommon.psm1` | - | Pure helpers and cost guards (unit-tested) |
+| `1-create-network.ps1` | Windows | Compartment, VCN, gateway, route, security list, subnet |
+| `2-create-instance.ps1` | Windows | Launch the VM (refuses paid shapes without `-AllowPaidShape`) |
+| `5-install-docker.sh` | VM | Docker Engine + compose plugin |
+| `9-inventory.ps1` | Windows | Regenerate `resources.md` |
+| `9-teardown.ps1` | Windows | Delete everything, in dependency order |
+| `rotate-oci-key-passphrase.ps1` | Windows | Re-encrypt the API key |
+| `tests/run-tests.ps1` | Windows | Pester unit tests (no OCI calls) |
+
+Before committing script changes:
+
+```powershell
+cd cloud\scripts\tests; .\run-tests.ps1
+```
+
+## SSH is restricted to your admin IP
+
+`00-config.ps1` holds `$SshSourceCidr` (currently `<your-ip>/32`), used for port 22
+only — 80/443 stay open. `1-create-network.ps1` reconciles an existing security
+list in place.
+
+Home/carrier IPs change. If SSH times out, get the new IP with
+`(Invoke-WebRequest -UseBasicParsing https://api.ipify.org).Content`, set
+`$SshSourceCidr = '<ip>/32'`, and re-run `1-create-network.ps1`. The OCI Console
+is the fallback if you are locked out.
+
+## TBD / future work
+
+Parked deliberately; not needed to prove the stack works.
+
+- [ ] **Separate data block volume.** The archive currently lives on the 50 GB
+      boot volume (~40 GB usable). If documents outgrow it, attach a dedicated
+      volume instead of resizing: `scripts/3-create-volume.ps1` (not written yet)
+      → format → mount → `/etc/fstab` by UUID → point `PAPERLESS_MEDIA_ROOT` at
+      it. Cost: ~$2.5/month per 100 GB. Block storage counts against the 200 GB
+      Always Free pool only for A1/always-free resources — a paid instance bills
+      for it.
+- [ ] **Migrate to always-free A1.** A1 capacity in `us-chicago-1` is scarce;
+      14+ attempts across 3 ADs failed. Once a slot appears, relaunch on
+      `VM.Standard.A1.Flex` (2 OCPU / 12 GB), restore from `document_exporter`,
+      then tear this instance down.
+- [ ] **A1 poller on the VM.** Once the stack is proven, run a cron on the box that
+      retries the A1 launch with backoff and stops after success, notifying via
+      ntfy. Needs an instance-principal dynamic group + policy so no key is
+      stored on the VM.
+- [x] **HTTPS + Android.** DuckDNS (`kenidocs.duckdns.org`) + Caddy on 80/443,
+      auto-renewing Let's Encrypt cert. Guest `iptables` must allow 80/443 — see
+      `gotchas/oci-networking.md`.
+- [x] **Auto OCR + Title workflow.** Recreated via `scripts/setup-workflow.py`
+      (tags `ocr-title` / `ocr-title-done`, trigger Document Added).
+      **Requires `docker compose restart webserver` after creation.**
+- [x] **End-to-end proof.** Two test images: OCR + English translation, title
+      `PAN card - Test Person` / `Birth certificate - Test Person`, renamed to
+      `YYYY-MM-DD <title>.pdf`, semantic search returns them in the right order.
+- [ ] **Paperless Mobile setup.** Point the app at `https://kenidocs.duckdns.org`.
+- [ ] **Batch-completion notifications.** Design in
+      [../plan/notifications.md](../plan/notifications.md).
+
+## Migrating from the local instance
+
+Done once, from `paperless/` on the PC to this VM. All 28 documents moved with
+titles, tags, OCR text and archive PDFs intact.
+
+1. **Empty the local trash** (`hard_delete`, not `delete`) — the exporter includes
+   trashed docs and aborts on a missing archive file, producing no manifest.
+2. **Export locally:**
+   `docker compose -f paperless/docker-compose.yml exec webserver document_exporter /usr/src/paperless/export -f --no-thumbnail`
+3. **Clear the target:** delete documents, **workflows and tags** (tag name/owner
+   uniqueness collides otherwise).
+4. **Transfer** the export into `/opt/paperless/export` (chown it to `ubuntu` first).
+5. **Import:** `docker compose exec -T webserver document_importer /usr/src/paperless/export --no-progress-bar`
+   — use `exec`, not `run`.
+6. **Assign owner:** `Document.objects.all().update(owner=<user>)`.
+7. **Grant group permissions** — the import recreates groups by name with **no**
+   permissions, so members get 403 everywhere:
+   `Group.objects.get(name='all access').permissions.set(Permission.objects.all())`.
+8. **Recreate the workflow** (`python3 scripts/setup-workflow.py`) and restart the
+   webserver so its cache reloads.
+9. **Reindex:**
+   `docker compose exec -T semantic-search python -c "import indexer; print(indexer.index_all())"`
+   — HTTP `POST /reindex` needs a superuser session, so use the exec form.
+10. **Regenerate thumbnails** (the export used `--no-thumbnail`):
+    `docker compose exec -T webserver document_thumbnails --no-progress-bar`
+11. **Rebuild paperless's own search index** — it caches visibility, so it must run
+    *after* owners are assigned or a regular user's search returns nothing:
+    `docker compose exec -T webserver document_index reindex --recreate --no-progress-bar`
+
+> The import **replaces** existing user accounts, keyed by primary key. A cloud
+> user created as `admin` became the imported local account, with the local password.
+
+Full failure modes in `gotchas/cloud-stack.md` → "Migrating an archive".
+
+## Semantic search UI
+
+Published at **https://kenidocs.duckdns.org/semantic/** (and
+`/semantic/pipeline` for the OCR watcher).
+
+It is served on the **same hostname** as paperless-ngx, behind a Caddy
+`handle_path /semantic/*` route. That is deliberate: the browser sends paperless's
+`sessionid` cookie with the request, and the service validates it against
+`GET /api/profile/` before serving anything.
+
+Consequences:
+
+- **No second login.** Sign in to Paperless once, then open `/semantic/`.
+- Signed out → a "Sign in required" page with a link to `/accounts/login/`.
+- The service is still bound to `127.0.0.1`; Caddy is the only public entry.
+- Env: `REQUIRE_SESSION_AUTH=true` (cloud compose only; local dev stays open).
+
+The static pages use **relative** URLs (`fetch('search?q=')`, `href="pipeline"`)
+so they work both at `/` and under the prefix. Do not change them back to
+absolute `/search` — that breaks the prefixed deployment.
+
+## Deleting a user
+
+Deleting a user in the paperless UI is **not** a cleanup: their documents survive
+with `owner = NULL`, and ownerless documents are visible to *every* user. Use
+`scripts/delete-user.py` instead, which makes the outcome explicit.
+
+```bash
+# 1. upload once
+scp -i $key cloud/scripts/delete-user.py ubuntu@<ip>:/opt/paperless/scripts/
+
+# 2. inspect — changes nothing
+docker compose exec -T webserver python /usr/src/paperless/scripts/delete-user.py --username member
+
+# 3. hand everything to another user, then delete the account
+docker compose exec -T webserver python /usr/src/paperless/scripts/delete-user.py \
+    --username member --reassign-to admin --yes
+
+# 4. or delete the account AND its documents/files permanently
+docker compose exec -T webserver python /usr/src/paperless/scripts/delete-user.py \
+    --username member --purge --yes
+```
+
+Notes:
+
+- `--reassign-to` keeps documents and files, moving ownership of documents and
+  labels (tags, correspondents, document types, storage paths).
+- `--purge` calls `hard_delete()`, so rows **and** stored files go — that is what
+  actually frees disk. It also deletes the user's **notes, share links and share
+  bundles**, which would otherwise survive the account.
+- Labels owned by the user are **released** (`owner = NULL`) by default, because
+  other users' documents may reference them. Add `--delete-labels` to remove them.
+- A superuser requires `--allow-superuser` in addition to `--yes`.
+- After a purge, refresh both indexes so deleted documents disappear from search:
+  `docker compose exec -T semantic-search python -c "import indexer; print(indexer.index_all())"`
+  and `docker compose exec -T webserver document_index reindex --recreate --no-progress-bar`.
+
+## Teardown
+
+```powershell
+cd cloud\scripts
+. .\oci-auth.ps1; Initialize-OciAuth
+.\9-teardown.ps1 -Force
+```
+
+Deletes instances, volumes, subnet, security list, gateway, VCN and the
+compartment. Billing stops as soon as the instance is gone.

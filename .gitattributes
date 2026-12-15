@@ -1,0 +1,17 @@
+# Line endings.
+#
+# The cloud shell scripts are executed by bash on the VM, where CRLF breaks
+# shebangs and `set -euo pipefail`. Force LF for .sh regardless of core.autocrlf.
+*.sh text eol=lf
+
+# PowerShell runs on Windows; CRLF is the native form.
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+
+# Everything text-ish is stored LF in the repository.
+*.md text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.tmpl text eol=lf

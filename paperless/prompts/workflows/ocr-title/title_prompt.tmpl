@@ -1,0 +1,23 @@
+I will provide you with the OCR content of a document. Your task is to suggest a short, human-readable title.
+
+Use this format:
+  "Document name - Person name"
+
+where "Document name" is a short description of what the document is (e.g. "PAN card", "Aadhaar card", "Bank statement", "Electricity bill", "Property tax receipt", "Birth certificate", "School certificate"), and "Person name" is the name of the person the document belongs to or is about.
+
+Rules:
+- Keep "Document name" short (2-6 words) and in English.
+- Include " - Person name" ONLY if a person is clearly identifiable in the document. If no individual person is identifiable, return only the document name.
+- Use the person's full name exactly as written in the document.
+- Do not include dates, account numbers, reference codes, or the original technical filename.
+- Do not add a file extension.
+- Respond only with the title, nothing else.
+
+The content is likely in {{.Language}} but may also contain Hindi or Marathi with an English translation. Base the title on the meaning, not the raw text.
+
+The data will be provided using an XML-like format for clarity:
+
+<original_title>{{.Title}}</original_title>
+<content>
+{{.Content}}
+</content>

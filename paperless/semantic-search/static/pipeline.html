@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Paperless · Pipeline</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1rem;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f6f7f9; color: #1a1d21;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #16181c; color: #e6e8eb; }
+    .card { background: #1f2227 !important; border-color: #2c3038 !important; }
+    td, th { border-color: #2c3038 !important; }
+    .muted { color: #9aa3ad !important; }
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  h1 { font-size: 1.35rem; margin: 0 0 .25rem; font-weight: 650; }
+  .sub { color: #6b7280; font-size: .875rem; margin-bottom: 1.25rem; }
+  a { color: #3b82f6; }
+  .summary {
+    display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem;
+  }
+  .pill {
+    padding: .45rem .8rem; border-radius: 999px; background: #fff;
+    border: 1px solid #e3e6ea; font-size: .82rem; font-variant-numeric: tabular-nums;
+  }
+  .pill b { font-weight: 650; }
+  .pill.warn { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+  .card {
+    background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  th, td { text-align: left; padding: .6rem .8rem; border-bottom: 1px solid #eef0f3; }
+  th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
+  tr:last-child td { border-bottom: none; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge {
+    display: inline-block; padding: .15rem .5rem; border-radius: 6px;
+    font-size: .72rem; font-weight: 600; white-space: nowrap;
+  }
+  .b-ocr { background: #dbeafe; color: #1d4ed8; }
+  .b-title { background: #ede9fe; color: #6d28d9; }
+  .b-queued { background: #f3f4f6; color: #4b5563; }
+  .b-done { background: #dcfce7; color: #15803d; }
+  .b-failed { background: #fee2e2; color: #b91c1c; }
+  .muted { color: #6b7280; }
+  .err { background: #fee2e2; color: #b91c1c; padding: .7rem .9rem; border-radius: 8px; margin-bottom: 1rem; }
+  .empty { padding: 1.5rem; text-align: center; color: #6b7280; font-size: .9rem; }
+  .bar { height: 3px; background: #eef0f3; position: relative; margin-top: .3rem; border-radius: 2px; overflow: hidden; }
+  .bar > i { position: absolute; inset: 0 auto 0 0; background: #3b82f6; }
+  .bar.over > i { background: #f59e0b; }
+  .over { color: #b45309; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pipeline</h1>
+  <div class="sub">
+    OCR and title phases per document, with elapsed time.
+    <a href="./">Semantic search</a>
+  </div>
+
+  <div class="summary" id="summary"></div>
+  <div id="err"></div>
+  <div class="card"><div id="body"><div class="empty">Loading…</div></div></div>
+  <h2 style="font-size:1rem;margin:1.6rem 0 .4rem">Recent runs</h2>
+  <div class="sub" style="margin-bottom:.6rem">
+    Recorded history: which model served the OCR, and how long each phase took.
+  </div>
+  <div class="card"><div id="runs"><div class="empty">No runs recorded yet.</div></div></div>
+  <div class="sub" style="margin-top:.8rem" id="checked"></div>
+</div>
+
+<script>
+const summaryEl = document.getElementById('summary');
+const bodyEl = document.getElementById('body');
+const runsEl = document.getElementById('runs');
+const errEl = document.getElementById('err');
+const checkedEl = document.getElementById('checked');
+
+const LABEL = {
+  ocr: 'OCR',
+  title: 'Title',
+  queued: 'Queued',
+  done: 'Done',
+  failed: 'Failed',
+};
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => (
+    { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]
+  ));
+}
+
+function dur(seconds) {
+  if (seconds == null || isNaN(seconds)) return '—';
+  seconds = Math.max(0, Math.round(seconds));
+  if (seconds < 60) return seconds + 's';
+  const m = Math.floor(seconds / 60), s = seconds % 60;
+  if (m < 60) return m + 'm ' + String(s).padStart(2, '0') + 's';
+  const h = Math.floor(m / 60);
+  return h + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+}
+
+function badge(phase) {
+  return `<span class="badge b-${esc(phase)}">${esc(LABEL[phase] || phase)}</span>`;
+}
+
+function render(data) {
+  errEl.innerHTML = data.error
+    ? `<div class="err">${esc(data.error)}</div>`
+    : '';
+
+  const c = data.counts || {};
+  const a = data.averages || {};
+  const v = data.vision;
+  let modelPill = '';
+  if (v && v.last_used) {
+    const fellBack = v.primary && v.last_used !== v.primary;
+    modelPill = `<div class="pill${fellBack ? ' warn' : ' muted'}">OCR model <b>${esc(v.last_used)}</b>${
+      fellBack ? ' (fallback)' : ''
+    }</div>`;
+  }
+  summaryEl.innerHTML = [
+    ['OCR running', c.ocr || 0],
+    ['Title running', c.title || 0],
+    ['Queued', c.queued || 0],
+    ['Failed', c.failed || 0],
+  ].map(([k, n]) => `<div class="pill">${esc(k)} <b>${n}</b></div>`).join('')
+    + modelPill
+    + `<div class="pill muted">avg OCR <b>${dur(a.ocr_seconds)}</b>` +
+      (a.ocr_samples ? ` (${a.ocr_samples})` : '') + `</div>`
+    + `<div class="pill muted">avg OCR/page <b>${dur(a.ocr_per_page_seconds)}</b>` +
+      (a.page_samples ? ` (${a.page_samples})` : '') + `</div>`
+    + `<div class="pill muted">avg title <b>${dur(a.title_seconds)}</b>` +
+      (a.title_samples ? ` (${a.title_samples})` : '') + `</div>`;
+
+  const active = (data.documents || []).filter(d => d.phase !== 'done');
+
+  if (!active.length) {
+    bodyEl.innerHTML = '<div class="empty">Nothing in the pipeline right now.</div>';
+  } else {
+    bodyEl.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Document</th><th>Phase</th><th class="num">Elapsed</th>
+            <th class="num">Est. remaining</th><th class="num">Progress</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${active.map(d => {
+            const pct = d.progress != null ? Math.round(d.progress * 100) : null;
+            const pages = (d.total_pages && d.phase === 'ocr')
+              ? ` <span class="muted">${d.pages_done}/${d.total_pages}p</span>`
+              : '';
+            const remaining = d.over_by
+              ? `<span class="over">over +${dur(d.over_by)}</span>`
+              : dur(d.remaining);
+            return `<tr>
+              <td>
+                <div>${esc(d.title)}</div>
+                <div class="muted" style="font-size:.75rem">#${esc(d.id)}</div>
+              </td>
+              <td>${badge(d.phase)}</td>
+              <td class="num">${dur(d.elapsed)}${pages}</td>
+              <td class="num">${remaining}</td>
+              <td class="num" style="width:120px">
+                <div class="muted" style="font-size:.72rem">${pct != null ? pct + '%' : ''}</div>
+                <div class="bar${d.over_by ? ' over' : ''}"><i style="width:${pct != null ? pct : 0}%"></i></div>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  const done = (data.documents || []).filter(d => d.phase === 'done').length;
+  checkedEl.textContent =
+    `Checked ${new Date(data.checked_at).toLocaleTimeString()}` +
+    (done ? ` · ${done} finished in this view` : '') +
+    ' · refreshes every 5s';
+}
+
+function renderRuns(runs) {
+  if (!runs || !runs.length) {
+    runsEl.innerHTML = '<div class="empty">No runs recorded yet.</div>';
+    return;
+  }
+  runsEl.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Document</th><th>Type</th><th>Source file</th><th>Processed file</th>
+          <th>Model</th><th class="num">Key</th><th class="num">OCR</th>
+          <th class="num">Title</th><th>Status</th><th class="num">Finished</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${runs.map(r => {
+          const isTitle = r.run_type === 'title';
+          // A title run has no OCR timestamps; a title row's end is its title
+          // finish, and it has no OCR duration to show.
+          const finished = isTitle ? r.title_finished_at : r.ocr_finished_at;
+          return `<tr>
+          <td>
+            <div>${esc(r.title || 'Document ' + r.doc_id)}</div>
+            <div class="muted" style="font-size:.75rem">#${esc(r.doc_id)}</div>
+          </td>
+          <td>${badge(isTitle ? 'title' : 'ocr')}</td>
+          <td class="muted" style="font-size:.78rem">${
+            r.source_file ? esc(r.source_file) : '—'
+          }</td>
+          <td class="muted" style="font-size:.78rem">${
+            r.processed_file ? esc(r.processed_file) : '—'
+          }</td>
+          <td>${r.llm_model ? esc(r.llm_model) : '<span class="muted">—</span>'}</td>
+          <td class="num">${r.api_key != null ? '#' + esc(r.api_key) : '<span class="muted">—</span>'}</td>
+          <td class="num">${dur(r.ocr_seconds)}</td>
+          <td class="num">${dur(r.title_seconds)}</td>
+          <td>${r.status ? badge(String(r.status).toLowerCase() === 'failed' ? 'failed' : 'done') : '<span class="muted">—</span>'}</td>
+          <td class="num muted" style="font-size:.78rem">${
+            finished ? esc(new Date(finished + 'Z').toLocaleString()) : '—'
+          }</td>
+        </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function tickRuns() {
+  try {
+    const res = await fetch('pipeline/runs?limit=50', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    renderRuns((await res.json()).runs);
+  } catch (err) {
+    runsEl.innerHTML = `<div class="empty">Cannot load run history: ${esc(err.message)}</div>`;
+  }
+}
+
+async function tick() {
+  try {
+    const res = await fetch('pipeline/status', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    render(await res.json());
+  } catch (err) {
+    errEl.innerHTML = `<div class="err">Cannot reach pipeline status: ${esc(err.message)}</div>`;
+  }
+}
+
+tick();
+tickRuns();
+setInterval(() => { tick(); tickRuns(); }, 5000);
+</script>
+</body>
+</html>

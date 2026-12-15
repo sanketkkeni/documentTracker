@@ -1,0 +1,15 @@
+# Gemini models to use for OCR, in fallback order.
+#
+# The first line is the primary. If every API key fails on it (503 "model
+# experiencing high demand", or out of daily quota), keypool retries the same
+# request on the next model down, and so on.
+#
+# Only the line:model bucket is affected: title generation (LLM_MODEL) and
+# embeddings are untouched, so they never get dragged through this chain.
+#
+# Blank lines and # comments are ignored. Re-read on change, no restart needed.
+gemini-3.8-flash
+gemini-3.7-flash
+gemini-3.6-flash
+gemini-3.5-flash
+gemini-3.5-flash-lite

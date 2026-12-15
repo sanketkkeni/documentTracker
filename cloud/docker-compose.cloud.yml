@@ -1,0 +1,161 @@
+# Cloud variant of paperless/docker-compose.yml.
+#
+# Deployed to the VM as /opt/paperless/docker-compose.yml, with paperless/ copied
+# alongside it, so every relative mount below resolves exactly as it does locally.
+#
+# Differences from the local file:
+#   * no C:/paperless-ngx/processed bind - the archive lives in the `media` volume
+#   * DB password and SECRET_KEY come from the environment, not literals
+#   * every published port is bound to 127.0.0.1 - nothing is public until Caddy
+#     reverse-proxies paperless-ngx on 443
+#   * admin user is created from env so a fresh deployment is scriptable
+
+services:
+  broker:
+    image: docker.io/library/redis:7
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+
+  db:
+    image: docker.io/library/postgres:16
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: ${PAPERLESS_DBPASS}
+
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx@sha256:1b19c2776eac9188d3ce2dde9795ef97260c190ba8ad5abf77a3f8a74e2125d0  # 3.6.0
+    restart: unless-stopped
+    depends_on:
+      - broker
+      - db
+    # 127.0.0.1 only: reachable over an SSH tunnel, and later through Caddy.
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - data:/usr/src/paperless/data
+      - media:/usr/src/paperless/media
+      - ./export:/usr/src/paperless/export
+      - ./consume:/usr/src/paperless/consume
+      - ./scripts:/usr/src/paperless/scripts:ro
+      - ./scripts/sitecustomize.py:/custom/sitecustomize.py:ro
+      - ./scripts/orientation.py:/custom/orientation.py:ro
+    environment:
+      PYTHONPATH: "/custom"
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBPORT: 5432
+      PAPERLESS_DBNAME: paperless
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS: ${PAPERLESS_DBPASS}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+      PAPERLESS_TIME_ZONE: ${PAPERLESS_TIME_ZONE}
+      PAPERLESS_OCR_LANGUAGES: hin mar
+      PAPERLESS_OCR_LANGUAGE: eng+hin+mar
+      PAPERLESS_OCR_MODE: off
+      PAPERLESS_FILENAME_FORMAT: "{title}"
+      PAPERLESS_CONSUMER_POLLING: 60
+      PAPERLESS_PRE_CONSUME_SCRIPT: "/usr/src/paperless/scripts/fix-orientation.py"
+      PAPERLESS_CONSUMER_DELETE_DUPLICATES: "true"
+      PAPERLESS_DEDUPE_IGNORE_TRASH: "true"
+      # Created on first start if the user does not exist yet.
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
+      PAPERLESS_ADMIN_MAIL: ${PAPERLESS_ADMIN_MAIL}
+      PAPERLESS_URL: ${PAPERLESS_PUBLIC_URL}
+      PAPERLESS_CSRF_TRUSTED_ORIGINS: ${PAPERLESS_PUBLIC_URL}
+      # Service-to-service calls use Host: webserver:8000. Django answers those
+      # with a bare HTML 400 unless the internal name is allowed. PAPERLESS_URL
+      # alone is not enough.
+      PAPERLESS_ALLOWED_HOSTS: "webserver,localhost,127.0.0.1,${PAPERLESS_PUBLIC_HOST}"
+
+  keypool:
+    build: ./keypool
+    restart: unless-stopped
+    environment:
+      UPSTREAM_BASE: "https://generativelanguage.googleapis.com"
+      KEYS_FILE: "/secrets/gemini.api"
+      VISION_MODELS_FILE: "/secrets/gemini-ocr-models.api"
+      UPSTREAM_TIMEOUT: "900"
+      # Callers must present this (as their API key) or get 401. Empty = open.
+      KEYPOOL_TOKEN: ${KEYPOOL_TOKEN}
+    volumes:
+      - ./gemini.api:/secrets/gemini.api:ro
+      - ./gemini-ocr-models.api:/secrets/gemini-ocr-models.api:ro
+
+  paperless-gpt:
+    image: icereed/paperless-gpt@sha256:d668941a829552cc0eddbc7c22506b3480dfbf61bd0d6eae881ad9fcfe2de70c  # v0.31.0
+    restart: unless-stopped
+    depends_on:
+      - webserver
+      - keypool
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      PAPERLESS_BASE_URL: "http://webserver:8000"
+      PAPERLESS_API_TOKEN: ${PAPERLESS_API_TOKEN}
+      LLM_PROVIDER: googleai
+      LLM_MODEL: gemini-3.5-flash-lite
+      GOOGLEAI_API_KEY: ${GOOGLEAI_API_KEY}
+      GOOGLE_GEMINI_BASE_URL: "http://keypool:8091"
+      LLM_LANGUAGE: English
+      OCR_PROVIDER: llm
+      VISION_LLM_PROVIDER: googleai
+      VISION_LLM_MODEL: gemini-3.8-flash
+      OCR_PROCESS_MODE: image
+      OCR_LIMIT_PAGES: "0"
+    volumes:
+      - ./prompts:/app/prompts
+      - ./config:/app/config
+      - ./db:/app/db
+
+  vectordb:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${VECTORDB_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${VECTORDB_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${VECTORDB_POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${VECTORDB_PORT}:5432"
+    volumes:
+      - vectordata:/var/lib/postgresql/data
+
+  semantic-search:
+    build: ./semantic-search
+    restart: unless-stopped
+    depends_on:
+      - webserver
+      - vectordb
+      - keypool
+    ports:
+      - "127.0.0.1:${SEMANTIC_SEARCH_PORT}:8090"
+    environment:
+      PAPERLESS_BASE_URL: "http://webserver:8000"
+      PAPERLESS_API_TOKEN: ${PAPERLESS_API_TOKEN}
+      PGVECTOR_DSN: "postgresql://${VECTORDB_POSTGRES_USER}:${VECTORDB_POSTGRES_PASSWORD}@vectordb:5432/${VECTORDB_POSTGRES_DB}"
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL}
+      EMBEDDING_DIM: ${EMBEDDING_DIM}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY}
+      EMBEDDING_BASE_URL: "http://keypool:8091"
+      SEMANTIC_INDEX_INTERVAL: ${SEMANTIC_INDEX_INTERVAL}
+      SEMANTIC_CHUNK_SIZE: ${SEMANTIC_CHUNK_SIZE}
+      PAPERLESS_PUBLIC_URL: ${PAPERLESS_PUBLIC_URL}
+      PAPERLESS_GPT_BASE_URL: "http://paperless-gpt:8080"
+      KEYPOOL_BASE_URL: "http://keypool:8091"
+      # The search UI is published at https://<host>/semantic/ and reuses the
+      # paperless-ngx session cookie. Same host = the cookie is sent, so there is
+      # no second login. Validated against /api/profile/ on every request.
+      REQUIRE_SESSION_AUTH: "true"
+
+volumes:
+  data:
+  media:
+  pgdata:
+  redisdata:
+  vectordata:

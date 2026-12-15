@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Paperless · Semantic Search</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem 1rem;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f6f7f9; color: #1a1d21;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #16181c; color: #e6e8eb; }
+    .card { background: #1f2227 !important; border-color: #2c3038 !important; }
+    input { background: #16181c !important; color: #e6e8eb !important; border-color: #2c3038 !important; }
+    .snippet { color: #9aa3ad !important; }
+  }
+  .wrap { max-width: 780px; margin: 0 auto; }
+  h1 { font-size: 1.35rem; margin: 0 0 .25rem; font-weight: 650; }
+  .sub { color: #6b7280; font-size: .875rem; margin-bottom: 1.5rem; }
+  form { display: flex; gap: .5rem; }
+  input {
+    flex: 1; padding: .75rem .9rem; font-size: 1rem;
+    border: 1px solid #d5d9df; border-radius: 10px; background: #fff; outline: none;
+  }
+  input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+  button {
+    padding: .75rem 1.2rem; font-size: .95rem; font-weight: 600; cursor: pointer;
+    border: none; border-radius: 10px; background: #3b82f6; color: #fff;
+  }
+  button:disabled { opacity: .6; cursor: default; }
+  #meta { margin: 1rem 0 .5rem; font-size: .8rem; color: #6b7280; min-height: 1.1em; }
+  .card {
+    display: block; padding: .85rem 1rem; margin-bottom: .6rem; text-decoration: none;
+    color: inherit; background: #fff; border: 1px solid #e3e6ea; border-radius: 10px;
+  }
+  .card:hover { border-color: #3b82f6; }
+  .title { font-weight: 600; margin-bottom: .2rem; }
+  .snippet { font-size: .84rem; color: #5b6470; line-height: 1.45; }
+  .score { float: right; font-size: .72rem; color: #9aa3ad; font-variant-numeric: tabular-nums; }
+  .empty { color: #6b7280; font-size: .9rem; padding: 1rem 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Semantic search</h1>
+  <div class="sub">Searches by meaning — “PAN card number” also finds “Permanent Account Number”. · <a href="pipeline">Pipeline status</a></div>
+
+  <form id="f">
+    <input id="q" type="search" placeholder="e.g. PAN card number" autofocus autocomplete="off" />
+    <button id="b" type="submit">Search</button>
+  </form>
+
+  <div id="meta"></div>
+  <div id="results"></div>
+</div>
+
+<script>
+const f = document.getElementById('f');
+const q = document.getElementById('q');
+const b = document.getElementById('b');
+const meta = document.getElementById('meta');
+const results = document.getElementById('results');
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => (
+    { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]
+  ));
+}
+
+f.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const term = q.value.trim();
+  if (!term) return;
+
+  b.disabled = true;
+  meta.textContent = 'Searching…';
+  results.innerHTML = '';
+
+  try {
+    // Relative so the page also works when served under a path prefix
+    // (e.g. https://host/semantic/) as well as at the root.
+    const res = await fetch('search?q=' + encodeURIComponent(term));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    meta.textContent = data.count
+      ? `${data.count} document${data.count === 1 ? '' : 's'} matched`
+      : 'No documents matched';
+
+    if (!data.count) {
+      results.innerHTML = '<div class="empty">Try different wording, or run a reindex if documents are new.</div>';
+      return;
+    }
+
+    results.innerHTML = data.results.map(r => `
+      <a class="card" href="${esc(r.url)}" target="_blank" rel="noopener">
+        <span class="score">${(r.score * 100).toFixed(1)}%</span>
+        <div class="title">${esc(r.title || 'Document ' + r.id)}</div>
+        <div class="snippet">${esc(r.snippet)}</div>
+      </a>
+    `).join('');
+  } catch (err) {
+    meta.textContent = 'Search failed: ' + err.message;
+  } finally {
+    b.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

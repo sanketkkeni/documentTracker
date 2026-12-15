@@ -1,0 +1,41 @@
+# Source documents (personal, large binaries) - not version controlled
+New folder/
+
+# Paperless runtime data
+paperless/consume/*
+!paperless/consume/.gitkeep
+paperless/export/*
+!paperless/export/.gitkeep
+paperless/media/
+paperless/data/
+paperless/.env
+paperless/gemini.api
+paperless/db/
+
+# Local tool config
+.commandcode/
+
+# Cloud deployment secrets
+cloud/scripts/00-config.env
+cloud/scripts/00-config.ps1
+cloud/.env.cloud
+cloud/resources.md
+cloud/**/terraform.tfvars
+cloud/**/*.pem
+cloud/**/*.key
+
+# Python / uv / pytest
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Runtime logs
+*.log

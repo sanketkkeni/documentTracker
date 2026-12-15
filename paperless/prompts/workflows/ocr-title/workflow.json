@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "OCR + Title",
+  "trigger_tag": "ocr-title",
+  "completion_tag": "ocr-title-done",
+  "generate_titles": true,
+  "generate_tags": false,
+  "generate_correspondents": false,
+  "generate_document_types": false,
+  "generate_created_date": false,
+  "generate_custom_fields": false,
+  "enable_ocr": true,
+  "ocr_limit_pages": 0
+}
