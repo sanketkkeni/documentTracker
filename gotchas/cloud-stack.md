@@ -575,3 +575,37 @@ Filename format {title} is using the old style, please update to use double curl
 
 Harmless — it still works. Kept for parity with the local deployment. Newer
 paperless-ngx prefers `{{ title }}`.
+
+## Dashboard "Total documents" shows the whole archive to a regular user
+
+**Symptom:** a new non-superuser account logs in and the dashboard's "Total
+documents" is the archive total (e.g. 29), not the number of documents that user
+can actually open.
+
+**Cause:** `documents.views.StatisticsView` returns archive-wide stats when
+`has_global_statistics_permission(user)` is true — i.e. `is_superuser` **or**
+`paperless.view_global_statistics` (`documents/permissions.py`). The post-import
+step granted the `all access` group `Permission.objects.all()`, which includes
+that permission, so every member got global stats and bypassed the
+`permitted_document_ids(user)` filter over the document list.
+
+**Fix:** remove `view_global_statistics` from the group; superusers still get
+global stats via `is_superuser`:
+
+```sql
+DELETE FROM auth_group_permissions
+WHERE permission_id IN (
+  SELECT p.id FROM auth_permission p
+  JOIN django_content_type ct ON ct.id = p.content_type_id
+  WHERE ct.app_label = 'paperless' AND p.codename = 'view_global_statistics'
+)
+AND group_id = (SELECT id FROM auth_group WHERE name = 'all access');
+```
+
+Verify with Django shell: `has_global_statistics_permission(user)` is `False`
+and `len(permitted_document_ids(user))` is that user's own count (e.g. 28 of 29
+for `kishor`, 1 for `test`, while superuser `skkeni04` stays global).
+`cloud/README.md` step 7 now excludes the permission when granting the rest.
+Note the group also grants other global permissions deliberately (`all access`
+is 177 permissions after removing this one) — only `view_global_statistics` has
+this per-user-count side effect.

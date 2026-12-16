@@ -19,6 +19,7 @@ for OCR/embedding.
 
 | Doc | What it covers |
 |---|---|
+| [../tech-docs/README.md](../tech-docs/README.md) | **Technical documentation set**: architecture (mermaid + drawio), infra, data model, backend, frontend, OCR pipeline, cloud, security, build/deploy |
 | [architecture.md](./architecture.md) | Services, ports, data flow, storage layout |
 | [ocr-pipeline.md](./ocr-pipeline.md) | How OCR works, prompts, tags, retries, troubleshooting |
 | [semantic-search.md](./semantic-search.md) | The vector search service: design, config, operations |

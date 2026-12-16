@@ -160,8 +160,17 @@ titles, tags, OCR text and archive PDFs intact.
    — use `exec`, not `run`.
 6. **Assign owner:** `Document.objects.all().update(owner=<user>)`.
 7. **Grant group permissions** — the import recreates groups by name with **no**
-   permissions, so members get 403 everywhere:
-   `Group.objects.get(name='all access').permissions.set(Permission.objects.all())`.
+   permissions, so members get 403 everywhere. Exclude `view_global_statistics`
+   so regular users see their own permitted-document total, not the whole archive:
+   ```python
+   from django.contrib.auth.models import Group, Permission
+   Group.objects.get(name='all access').permissions.set(
+       Permission.objects.exclude(
+           content_type__app_label='paperless',
+           codename='view_global_statistics',
+       )
+   )
+   ```
 8. **Recreate the workflow** (`python3 scripts/setup-workflow.py`) and restart the
    webserver so its cache reloads.
 9. **Reindex:**

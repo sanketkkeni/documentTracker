@@ -1,0 +1,143 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="architecture" name="Architecture">
+    <mxGraphModel dx="1500" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1000">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="documentTracker — System Architecture (Local + Oracle Cloud)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=20;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="400" y="10" width="700" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Users -->
+        <mxCell id="users_box" value="Users" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 1;fillColor=#E8F4FD;strokeColor=#4A90D9;fontSize=14;fontStyle=1;verticalAlign=top" vertex="1" parent="1">
+          <mxGeometry x="30" y="90" width="300" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="browser" value="Browser / Paperless Mobile&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;LAN :8000 · :8090&lt;br&gt;HTTPS :443 (cloud)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+          <mxGeometry x="50" y="130" width="260" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- External -->
+        <mxCell id="duckdns" value="DuckDNS + Let's Encrypt&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;kenidocs.duckdns.org&lt;br&gt;Caddy ACME HTTP-01&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#00695C" vertex="1" parent="1">
+          <mxGeometry x="860" y="90" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="gemini" value="Google Gemini API&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;generativelanguage.googleapis.com&lt;br&gt;vision OCR · title · embeddings&lt;br&gt;quota per project, per model, per day&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8BBD0;strokeColor=#880E4F" vertex="1" parent="1">
+          <mxGeometry x="1200" y="90" width="270" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- Local deployment -->
+        <mxCell id="local_box" value="Local — Windows + Docker Desktop (paperless/docker-compose.yml)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 1;fillColor=#E8F4FD;strokeColor=#4A90D9;fontSize=14;fontStyle=1;verticalAlign=top" vertex="1" parent="1">
+          <mxGeometry x="30" y="270" width="760" height="620" as="geometry" />
+        </mxCell>
+        <mxCell id="l_web" value="webserver&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;paperless-ngx 3.1.3&lt;br&gt;:8000 · Tesseract OFF&lt;br&gt;UI · REST API · users · permissions&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+          <mxGeometry x="60" y="340" width="230" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="l_keypool" value="keypool :8091&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;key rotation per line:model&lt;br&gt;OCR model fallback chain&lt;br&gt;KEYPOOL_TOKEN required&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E67E22" vertex="1" parent="1">
+          <mxGeometry x="360" y="340" width="210" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="l_db" value="db&lt;br&gt;postgres:16" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+          <mxGeometry x="60" y="480" width="150" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="l_broker" value="broker&lt;br&gt;redis:7" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+          <mxGeometry x="230" y="480" width="140" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="l_gpt" value="paperless-gpt v0.31.0&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;127.0.0.1:8080&lt;br&gt;workflow ocr-title&lt;br&gt;OCR + title via Gemini&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+          <mxGeometry x="390" y="480" width="210" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="l_vector" value="vectordb&lt;br&gt;pgvector:pg16&lt;br&gt;127.0.0.1:15432" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+          <mxGeometry x="60" y="620" width="180" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="l_search" value="semantic-search :8090&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;indexer (every 5 min)&lt;br&gt;/search · /pipeline&lt;br&gt;session cookie + allowed_doc_ids&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32" vertex="1" parent="1">
+          <mxGeometry x="360" y="620" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="l_note" value="Volumes: data · media · pgdata · redisdata · vectordata&lt;br&gt;Binds: consume/ · export/ · prompts/ · config/ · db/&lt;br&gt;gemini.api (ro) · gemini-ocr-models.api (ro)&lt;br&gt;Host view: C:/paperless-ngx/processed&lt;br&gt;New folder/ = source images (gitignored, never indexed)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#999;align=left;fontSize=10" vertex="1" parent="1">
+          <mxGeometry x="60" y="740" width="670" height="130" as="geometry" />
+        </mxCell>
+
+        <!-- Cloud deployment -->
+        <mxCell id="cloud_box" value="Oracle Cloud — Always Free VM (/opt/paperless)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 1;fillColor=#FFF3E0;strokeColor=#E67E22;fontSize=14;fontStyle=1;verticalAlign=top" vertex="1" parent="1">
+          <mxGeometry x="830" y="270" width="640" height="620" as="geometry" />
+        </mxCell>
+        <mxCell id="c_caddy" value="Caddy :443 / :80&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;HTTPS · HSTS · security headers&lt;br&gt;/semantic/* -&gt; 127.0.0.1:8090&lt;br&gt;/ -&gt; 127.0.0.1:8000&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#00695C" vertex="1" parent="1">
+          <mxGeometry x="1010" y="340" width="230" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="c_web" value="webserver&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;paperless-ngx 3.6.0&lt;br&gt;127.0.0.1:8000 · Tesseract OFF&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+          <mxGeometry x="860" y="490" width="210" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="c_search" value="semantic-search :8090&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;127.0.0.1 only&lt;br&gt;REQUIRE_SESSION_AUTH=true&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32" vertex="1" parent="1">
+          <mxGeometry x="1110" y="490" width="230" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="c_stack" value="db (postgres:16)&lt;br&gt;broker (redis:7)&lt;br&gt;paperless-gpt (127.0.0.1:8080)&lt;br&gt;vectordb (pgvector:pg16)&lt;br&gt;&lt;font style=&quot;font-size:9px&quot;&gt;all bound 127.0.0.1&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+          <mxGeometry x="860" y="600" width="210" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="c_keypool" value="keypool :8091&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;key rotation + model fallback&lt;br&gt;internal only&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E67E22" vertex="1" parent="1">
+          <mxGeometry x="1110" y="600" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_note" value="VCN 10.0.0.0/16 · subnet 10.0.1.0/24 · IGW&lt;br&gt;Security list: TCP 22 (SSH admin CIDR) · 80 · 443&lt;br&gt;Boot volume 50 GB · session SSO across / and /semantic/&lt;br&gt;Same paperless sessionid cookie (one hostname)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#999;align=left;fontSize=10" vertex="1" parent="1">
+          <mxGeometry x="860" y="770" width="480" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Legend -->
+        <mxCell id="legend" value="&lt;b&gt;Legend&lt;/b&gt;&lt;br&gt;&lt;hr&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Solid blue: internal API / HTTP&lt;br&gt;Green: public entry (Caddy HTTPS)&lt;br&gt;Orange: keypool (Gemini gateway)&lt;br&gt;Pink: external Google Gemini API&lt;br&gt;Dashed: DNS / TLS provisioning&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#999" vertex="1" parent="1">
+          <mxGeometry x="1200" y="700" width="270" height="150" as="geometry" />
+        </mxCell>
+
+        <!-- Edges -->
+        <mxCell id="e1" value="HTTP :8000" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#4A90D9" edge="1" parent="1" source="browser" target="l_web">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="HTTPS :443" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;entryX=0.5;entryY=0;strokeColor=#00695C" edge="1" parent="1" source="browser" target="c_caddy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#999;dashed=1;dashPattern=1 1" edge="1" parent="1" source="duckdns" target="c_caddy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.3;exitY=1;entryX=0.5;entryY=0;strokeColor=#00695C" edge="1" parent="1" source="c_caddy" target="c_web">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.7;exitY=1;entryX=0.5;entryY=0;strokeColor=#00695C" edge="1" parent="1" source="c_caddy" target="c_search">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#4A90D9" edge="1" parent="1" source="l_web" target="l_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#4A90D9" edge="1" parent="1" source="l_web" target="l_broker">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="REST API" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.3;exitY=0;entryX=0.7;entryY=1;strokeColor=#4A90D9" edge="1" parent="1" source="l_gpt" target="l_web">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;strokeColor=#E67E22" edge="1" parent="1" source="l_gpt" target="l_keypool">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;strokeColor=#E67E22" edge="1" parent="1" source="l_search" target="l_keypool">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="/api/documents" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.2;entryX=0.5;entryY=1;strokeColor=#4A90D9" edge="1" parent="1" source="l_search" target="l_web">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.7;entryX=1;entryY=0.5;strokeColor=#4A90D9" edge="1" parent="1" source="l_search" target="l_vector">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#4A90D9" edge="1" parent="1" source="c_web" target="c_stack">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" value="/api/documents" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.5;entryX=1;entryY=0.5;strokeColor=#4A90D9" edge="1" parent="1" source="c_search" target="c_web">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0;exitY=0.8;entryX=1;entryY=0.3;strokeColor=#4A90D9" edge="1" parent="1" source="c_search" target="c_stack">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#E67E22" edge="1" parent="1" source="c_search" target="c_keypool">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17" value="Gemini API" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.3;entryX=0;entryY=0.7;strokeColor=#880E4F" edge="1" parent="1" source="l_keypool" target="gemini">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e18" value="Gemini API" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;entryX=1;entryY=0.6;strokeColor=#880E4F" edge="1" parent="1" source="c_keypool" target="gemini">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -417,6 +417,9 @@ cloud/
 
 ## Where to look next
 
+- `tech-docs/README.md` — full technical documentation set: architecture
+  (mermaid + `architecture.drawio` / `data-flow.drawio`), infra, data model,
+  backend, frontend, OCR pipeline, cloud, security, build/deploy
 - `docs/README.md` — overview and quick start
 - `docs/architecture.md` — services, ports, data flow, storage
 - `docs/ocr-pipeline.md` — OCR config, prompt, tags, retries, troubleshooting
