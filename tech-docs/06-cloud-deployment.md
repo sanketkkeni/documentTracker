@@ -59,6 +59,15 @@ a measured **$0.042 per running hour**.
 - **Reserved IP** keeps DuckDNS constant across stop/start.
 - Details and measured costs: `docs/costs.md`.
 
+## Login lockout
+
+`cloud/lockout/` is a custom Django app mounted at `/custom/lockout` and enabled
+with `PAPERLESS_APPS=lockout`. It hooks Django's `user_login_failed` signal and
+after **5 failures** for an existing user (web login and `/api/token/`) sets
+`is_active = False` — a permanent lock until an admin reactivates the account
+(`manage.py unlock_user <username>` or Django admin -> Users -> Active). A
+successful login clears the failure counter. See `cloud/lockout/README.md`.
+
 ## Scripts (`cloud/scripts/`)
 
 | Script | Purpose |

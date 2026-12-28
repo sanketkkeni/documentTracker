@@ -85,6 +85,23 @@ minutes without web traffic and is woken by the serverless wake helper.
 Always Free limits (what the final free deployment must stay within):
 [../docs/always-free.md](../docs/always-free.md).
 
+## Login lockout
+
+`lockout/` is a tiny Django app mounted into the webserver (`/custom/lockout`,
+enabled with `PAPERLESS_APPS=lockout` in the cloud `.env`). After **5 failed
+login attempts** for an existing user (web login and `/api/token/`), it sets
+`is_active = False` - a permanent lock until an admin reactivates the account.
+A successful login clears the counter; unknown usernames are not locked
+(allauth's built-in temporary 5-failure limit still applies).
+
+```bash
+# on the VM, from /opt/paperless
+docker compose exec -T webserver python manage.py unlock_user <username>
+docker compose exec -T webserver python manage.py locked_users
+```
+
+Or Django admin (`/admin/` -> Users -> tick *Active*). Details: `lockout/README.md`.
+
 ## Scripts
 
 Run from `cloud/scripts`. Each is idempotent; re-running is a no-op.

@@ -44,6 +44,7 @@ services:
       - ./scripts:/usr/src/paperless/scripts:ro
       - ./scripts/sitecustomize.py:/custom/sitecustomize.py:ro
       - ./scripts/orientation.py:/custom/orientation.py:ro
+      - ./lockout:/custom/lockout:ro
     environment:
       PYTHONPATH: "/custom"
       PAPERLESS_REDIS: redis://broker:6379
@@ -72,6 +73,9 @@ services:
       # with a bare HTML 400 unless the internal name is allowed. PAPERLESS_URL
       # alone is not enough.
       PAPERLESS_ALLOWED_HOSTS: "webserver,localhost,127.0.0.1,${PAPERLESS_PUBLIC_HOST}"
+      # Extra Django apps, comma-separated. `lockout` is cloud/lockout: locks
+      # a user after 5 failed logins until an admin reactivates the account.
+      PAPERLESS_APPS: ${PAPERLESS_APPS}
 
   keypool:
     build: ./keypool

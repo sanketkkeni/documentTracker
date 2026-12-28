@@ -390,6 +390,7 @@ Two independent deployments share this repo: the **local** Windows stack
 ```
 cloud/
 ├── functions/wake-helper/      # OCI Function + API Gateway: wake URL, auto-start, loading page
+├── lockout/                    # custom Django app: locks a user after 5 failed logins
 ├── scripts/
 │   ├── 00-config.example.ps1   # committed template; copy to 00-config.ps1
 │   ├── 00-config.ps1           # real OCIDs/names (gitignored)
