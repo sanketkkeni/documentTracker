@@ -26,11 +26,14 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$ConfigPath = (Join-Path $PSScriptRoot '00-config.ps1'),
-    [string]$OutputPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'resources.md')
+    [string]$ConfigPath,
+    [string]$OutputPath
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $ConfigPath) { $ConfigPath = Join-Path $PSScriptRoot '00-config.ps1' }
+if (-not $OutputPath) { $OutputPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'resources.md' }
 
 if (-not (Test-Path $ConfigPath)) {
     throw "Config not found: $ConfigPath"

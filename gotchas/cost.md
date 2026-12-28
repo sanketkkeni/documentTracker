@@ -67,3 +67,30 @@ scripts and costs nothing to retry.
 Compartments, VCNs, subnets, internet gateways, security lists and route rules are
 free. Cost begins at compute, block volume and object storage — which is exactly
 where the guards sit.
+
+## Budget alerts are evaluated every 24 hours (and never stop spending)
+
+**Symptom:** the budget alert email arrives a day after spend crosses the
+threshold — or later.
+
+OCI evaluates budget alert rules periodically **every 24 hours** (the budget's
+`time-spend-computed` field shows the last evaluation; cost data itself lags an
+hour or two). A budget is only an alerting feature: it does not cap or stop
+anything, and there is no native hard dollar cap. Enforcing one needs custom
+automation (e.g. a wake helper that refuses to start, or an OCI Events rule on
+the budget alert that stops the instance / creates a compute quota — Oracle's
+"Enforced budgets on OCI using functions and quotas" blog).
+
+**Fix:** treat the budget as a late warning and rely on the idle auto-stop for
+the actual guard. Set the alert threshold tight (e.g. 50% of a $1 budget).
+
+## A budget created mid-month includes spend already accrued that month
+
+**Symptom:** a brand-new $5 budget immediately shows `actual-spend` far above $5
+(and may trigger its 50% alert at once).
+
+**Cause:** the budget period is the current calendar month, including usage from
+before the budget (and before the PAYG upgrade) existed.
+
+**Fix:** none needed — the counter resets on the 1st. Do not "fix" it by raising
+the budget amount.

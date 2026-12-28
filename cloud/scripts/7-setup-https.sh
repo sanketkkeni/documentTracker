@@ -56,10 +56,21 @@ fi
 
 # --- Caddyfile --------------------------------------------------------------
 
+log "preparing access log directory"
+sudo mkdir -p /var/log/caddy
+sudo chown caddy:caddy /var/log/caddy
+
 log "writing /etc/caddy/Caddyfile"
 sudo tee /etc/caddy/Caddyfile >/dev/null <<EOF
 $DOMAIN {
 	encode zstd gzip
+
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 5mb
+			roll_keep 2
+		}
+	}
 
 	redir /semantic /semantic/ 308
 	handle_path /semantic/* {
@@ -79,6 +90,8 @@ EOF
 
 log "validating config"
 sudo caddy validate --config /etc/caddy/Caddyfile >/dev/null
+# validate runs as root and can create the access log root-owned; take it back.
+sudo chown -R caddy:caddy /var/log/caddy
 log "config valid"
 
 log "restarting caddy"

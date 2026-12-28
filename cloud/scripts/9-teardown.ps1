@@ -28,12 +28,15 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [string]$ConfigPath = (Join-Path $PSScriptRoot '00-config.ps1'),
+    [string]$ConfigPath,
     [switch]$Force,
     [switch]$KeepCompartment
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $ConfigPath) { $ConfigPath = Join-Path $PSScriptRoot '00-config.ps1' }
+
 
 if (-not (Test-Path $ConfigPath)) { throw "Config not found: $ConfigPath" }
 if (-not (Get-Command Invoke-Oci -ErrorAction SilentlyContinue)) {

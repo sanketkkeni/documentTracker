@@ -1,4 +1,4 @@
-# Cloud Deployment (Oracle Cloud Always Free)
+# Cloud Deployment (Oracle Cloud - PAYG on demand)
 
 The `cloud/` directory deploys the same 7-service stack to an Oracle Cloud VM at `/opt/paperless`, fronted by Caddy with automatic HTTPS. It never modifies `paperless/docker-compose.yml` (local-only).
 
@@ -26,9 +26,11 @@ The `cloud/` directory deploys the same 7-service stack to an Oracle Cloud VM at
 | Subnet | `paperless-subnet` `10.0.1.0/24` (regional) |
 | Internet gateway | `paperless-igw`, default route `0.0.0.0/0` → IGW |
 | Security list | `paperless-sl`: TCP 22 from `$SshSourceCidr`; TCP 80/443 from `0.0.0.0/0`; egress all |
-| Instance | `paperless` — config example: `VM.Standard.A1.Flex` 2 OCPU / 12 GB; live deployment: `VM.Standard.E5.Flex` 1 OCPU / 6 GB |
-| Boot volume | 50 GB |
-| DNS | DuckDNS `kenidocs.duckdns.org` → VM public IP; Let's Encrypt via Caddy |
+| Instance | `paperless` — PAYG `VM.Standard.E5.Flex` 1 OCPU / 6 GB (on demand, see below); config example: `VM.Standard.A1.Flex` 2 OCPU / 12 GB (parked) |
+| Boot volume | 50 GB (Always Free block volume pool) |
+| Reserved IP | `<vm-public-ip>` — survives stop/start (in `resources.md`) |
+| DNS | DuckDNS `kenidocs.duckdns.org` → reserved public IP; Let's Encrypt via Caddy |
+| Wake helper | OCI Function + API Gateway (`cloud/functions/wake-helper/`) — auto-start + loading page |
 
 ### Always Free cost guards (`OciCommon.psm1`)
 
@@ -36,7 +38,26 @@ The `cloud/` directory deploys the same 7-service stack to an Oracle Cloud VM at
 - `Assert-BlockVolumeBudget` — throws if existing + new storage > 200 GB (boot counts).
 - `Test-AlwaysFreeShapeName` — only `VM.Standard.A1.Flex` and `VM.Standard.E2.1.Micro` are free; any other shape requires `-AllowPaidShape` on `2-create-instance.ps1`.
 
-Limits reference: `docs/always-free.md`. Gotchas: `gotchas/cost.md`.
+Limits reference: `docs/always-free.md`. Gotchas: `gotchas/cost.md`. Ongoing costs: `docs/costs.md`.
+
+## Sleep & wake (cost saving)
+
+The archive runs **on demand** on PAYG (`VM.Standard.E5.Flex`, 1 OCPU / 6 GB) at
+a measured **$0.042 per running hour**.
+
+- **Sleep:** `wake-idle-stop.py` on the VM (systemd timer `wake-idle-stop.timer`,
+  every minute, installed by `install-idle-stop.sh`) watches Caddy's access log;
+  after **300 s** without an HTTP request (and uptime > 420 s) it calls the OCI
+  API `instance_action STOP` using the instance principal (dynamic group
+  `paperless-vm-selfstop`). An OS `shutdown` does not stop billing.
+- **Wake:** the wake URL (API Gateway -> OCI Function `wake-helper`, resource
+  principal) checks the instance state. RUNNING + site answering -> 302 to the
+  site; STOPPED -> starts the instance and returns an auto-refreshing loading
+  page until Paperless responds, then 302. `?manage=1` is the manual control
+  page. The URL is unauthenticated and lives in the gitignored
+  `scripts/00-config.ps1`.
+- **Reserved IP** keeps DuckDNS constant across stop/start.
+- Details and measured costs: `docs/costs.md`.
 
 ## Scripts (`cloud/scripts/`)
 
@@ -55,6 +76,11 @@ Limits reference: `docs/always-free.md`. Gotchas: `gotchas/cost.md`.
 | `rotate-oci-key-passphrase.ps1` | Re-encrypts the API private key with a new passphrase, verifies against OCI before replacing |
 | `setup-workflow.py` | Creates tags + native *Auto OCR + Title* workflow on the VM |
 | `delete-user.py` | Reassign or purge a user's documents before deleting the account |
+| `wake-idle-stop.py` | Stops the instance after 300 s without web traffic (systemd timer on VM) |
+| `install-idle-stop.sh` | Installs the idle-stop service + timer on the VM |
+| `instance-on.ps1` / `instance-off.ps1` | Start / stop the instance from the PC and wait for the site |
+| `poll-a1-capacity.ps1` | Tries an Always Free `VM.Standard.A1.Flex` launch in every AD of `us-chicago-1` (home region only); idempotent; run via Prefect or Task Scheduler |
+| `register-a1-poller.ps1` | Windows Task Scheduler wrapper for the poller (alternative to the Prefect deployment) |
 | `tests/` | Pester tests for `OciCommon.psm1` (53 tests) |
 
 **Script rules**: idempotent (get-or-create by display name); ASCII-only `.ps1`; LF `.sh` (enforced by `.gitattributes`); use `Invoke-Oci` (separates stderr, exit-code based).
@@ -112,6 +138,7 @@ Two phases because the paperless API token cannot exist until paperless-ngx has 
 | Recreate after `.env` edit | `docker compose up -d --force-recreate <service>` |
 | Check live model | `curl -s http://127.0.0.1:8091/health` |
 | Check HTTPS headers | `curl -sI https://kenidocs.duckdns.org` |
+| Start / stop instance | `scripts/instance-on.ps1` / `scripts/instance-off.ps1`, or the wake URL (`functions/wake-helper/`) |
 | Migrate archive | `document_exporter` on source → `document_importer` on target; then re-assign owners and rebuild paperless index (see `gotchas/cloud-stack.md`) |
 | Delete a user | `docker compose exec -T webserver python /usr/src/paperless/scripts/delete-user.py --username <u> [--reassign-to <t> \| --purge] --yes` |
 

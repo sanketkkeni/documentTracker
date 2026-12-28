@@ -31,7 +31,7 @@ Documents are visible to the right people: each user has their own account, docu
 - **Key rotation + model fallback** — `keypool` rotates Gemini API keys per `project/model` and falls back across OCR models
 - **Semantic search** — pgvector cosine similarity over 1536-d embeddings, with per-user document filtering
 - **Pipeline watcher** — live OCR/title phases, progress from real page counters, durable run history with model + key used
-- **Cloud deployment** — Oracle Cloud Always Free VM, Caddy HTTPS, cost guards, idempotent OCI scripts
+- **Cloud deployment (on demand)** — Oracle Cloud Pay-As-You-Go VM that sleeps when idle and wakes via a serverless OCI Function; Caddy HTTPS, budget alerts, idempotent OCI scripts; typical cost ~$0.02-0.03/month
 - **Multi-user security** — session-cookie auth, ownership scoping, superuser-only reindex, explicit user deletion (reassign or purge)
 
 ---
@@ -71,7 +71,7 @@ Documents are visible to the right people: each user has their own account, docu
 | **Metadata DB** | postgres:16 |
 | **Queue** | redis:7 |
 | **Reverse proxy** | Caddy (cloud) — Let's Encrypt HTTPS, HSTS, `/semantic/*` |
-| **Cloud** | Oracle Cloud Always Free VM (`us-chicago-1`) |
+| **Cloud** | Oracle Cloud `us-chicago-1`, PAYG on-demand VM (`VM.Standard.E5.Flex`, sleep/wake) |
 | **Local runtime** | Docker Desktop (WSL2) on Windows |
 
 ---
@@ -165,7 +165,7 @@ Drop a file into `paperless/consume/` (or upload) and watch it go through the pi
 
 ## Cloud Deployment
 
-The `cloud/` directory deploys the same stack to an Oracle Cloud Always Free VM, with Caddy HTTPS and session single sign-on. See [`cloud/README.md`](./cloud/README.md) and [`tech-docs/06-cloud-deployment.md`](./tech-docs/06-cloud-deployment.md).
+The `cloud/` directory deploys the same stack to an Oracle Cloud VM (`us-chicago-1`), running on demand (sleep / wake), with Caddy HTTPS and session single sign-on. See [`cloud/README.md`](./cloud/README.md), [`tech-docs/06-cloud-deployment.md`](./tech-docs/06-cloud-deployment.md) and [`docs/costs.md`](./docs/costs.md).
 
 ```powershell
 cd cloud\scripts
@@ -177,6 +177,15 @@ Copy-Item 00-config.example.ps1 00-config.ps1   # fill in real OCIDs / SSH CIDR
 ```
 
 Then copy the stack + `.env.cloud` + `gemini.api` to `/opt/paperless` on the VM and run `5-install-docker.sh`, `6-deploy-stack.sh core`, create the API token, `6-deploy-stack.sh full`, `setup-workflow.py`, and `7-setup-https.sh <domain>`.
+
+### Sleep & wake (cost saving)
+
+The cloud VM is **on demand**: it stops itself after **5 minutes without web traffic** (systemd timer calling the OCI API) and wakes when anyone opens the **wake URL** - a tiny OCI Function behind API Gateway that starts the instance, shows an auto-refreshing loading page until Paperless answers, then redirects to the site. If the VM is already running, the same URL redirects straight to Paperless.
+
+- A **reserved public IP** stays attached through stop/start, so `kenidocs.duckdns.org` is constant.
+- Typical usage (2-3 short sessions a month): **~$0.02-0.03/month** at the measured $0.042/hour running rate - see [`docs/costs.md`](./docs/costs.md).
+- The wake URL, reserved IP and OCIDs live in the gitignored `cloud/scripts/00-config.ps1` (the wake page is unauthenticated, so it is not in tracked files).
+- Details: [`cloud/functions/wake-helper/README.md`](./cloud/functions/wake-helper/README.md), [`cloud/scripts/wake-idle-stop.py`](./cloud/scripts/wake-idle-stop.py), [`cloud/scripts/install-idle-stop.sh`](./cloud/scripts/install-idle-stop.sh).
 
 ---
 
@@ -198,7 +207,7 @@ Tests are unit tests — no Postgres, Gemini or network required.
 | Where | What |
 |---|---|
 | [`tech-docs/`](./tech-docs/README.md) | **Start here** — architecture (mermaid + drawio), infra, data model, backend, frontend, OCR pipeline, cloud, security, build/deploy |
-| [`docs/`](./docs/README.md) | Detailed per-subsystem reference (keypool, semantic search, OCR, operations, key rotation, Always Free) |
+| [`docs/`](./docs/README.md) | Detailed per-subsystem reference (keypool, semantic search, OCR, operations, key rotation, Always Free, costs) |
 | [`gotchas/`](./gotchas/README.md) | Real problems encountered and fixed, grouped by domain |
 | [`code-review.md`](./code-review.md) | Security/robustness review with statuses |
 | [`AGENTS.md`](./AGENTS.md) | Conventions and key decisions for contributors / AI assistants |

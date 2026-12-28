@@ -43,13 +43,15 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [string]$ConfigPath = (Join-Path $PSScriptRoot '00-config.ps1'),
+    [string]$ConfigPath,
     [int]$MaxAttempts,
     [int]$RetrySeconds,
     [switch]$AllowPaidShape
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $ConfigPath) { $ConfigPath = Join-Path $PSScriptRoot '00-config.ps1' }
 
 if (-not (Test-Path $ConfigPath)) {
     throw "Config not found: $ConfigPath. Copy 00-config.example.ps1 to 00-config.ps1 and fill it in."

@@ -367,6 +367,12 @@ Two independent deployments share this repo: the **local** Windows stack
   figure is the 30-day trial and bills afterwards. `Assert-AlwaysFreeShape` and
   `Assert-BlockVolumeBudget` in `OciCommon.psm1` enforce this — call them before
   any create. If a change could cost money, **stop and flag it to the user**.
+- **Billing model (since 2026-12-28):** the tenancy is **Pay-As-You-Go** and the
+  archive runs **on demand** on `VM.Standard.E5.Flex` (1 OCPU / 6 GB, measured
+  **$0.042/hour**). It stops itself 5 min after the last web request
+  (`wake-idle-stop.timer` on the VM) and wakes on visit via the OCI Function in
+  `cloud/functions/wake-helper/` (auto-start + loading page, then 302). Never
+  leave it running 24/7. Measured costs and the budget guard: `docs/costs.md`.
 - **Scripts must be idempotent.** Every numbered script does get-or-create by
   display name. Re-running the whole sequence must be a no-op.
 - **SSH is restricted to `$SshSourceCidr`** for port 22 only; 80/443 stay
@@ -383,12 +389,16 @@ Two independent deployments share this repo: the **local** Windows stack
 
 ```
 cloud/
+├── functions/wake-helper/      # OCI Function + API Gateway: wake URL, auto-start, loading page
 ├── scripts/
 │   ├── 00-config.example.ps1   # committed template; copy to 00-config.ps1
 │   ├── 00-config.ps1           # real OCIDs/names (gitignored)
 │   ├── oci-auth.ps1            # DPAPI passphrase + Invoke-Oci
 │   ├── OciCommon.psm1          # pure helpers + cost guards (unit-tested)
 │   ├── 1-create-network.ps1    # compartment, VCN, IGW, route, sec list, subnet
+│   ├── wake-idle-stop.py       # stops the instance after 5 min without web traffic
+│   ├── install-idle-stop.sh    # installs the idle-stop systemd timer on the VM
+│   ├── instance-on.ps1 / instance-off.ps1
 │   ├── 9-inventory.ps1         # regenerates cloud/resources.md
 │   ├── rotate-oci-key-passphrase.ps1
 │   └── tests/
@@ -427,4 +437,6 @@ cloud/
 - `docs/operations.md` — commands, ingest workflow, backup, common problems
 - `gotchas/` — problems already solved, one file per domain; read before debugging
 - `docs/always-free.md` — Always Free limits the deployment must not exceed
+- `docs/costs.md` — measured ongoing costs, sleep/wake cost model, budget guard
+- `cloud/functions/wake-helper/README.md` — wake URL / OCI Function deploy
 - `docs/oci-key-rotation.md` — rotating the OCI API key

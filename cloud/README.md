@@ -17,6 +17,8 @@ never modified for cloud work.
 | Boot volume | 50 GB (archive lives here — see TBD below) |
 | Stack | 7 containers up, deployed to `/opt/paperless` (compose file `docker-compose.yml` there) |
 | Public URL | **https://kenidocs.duckdns.org** (Caddy + Let's Encrypt, auto-renew) |
+| Sleep / wake | Idle auto-stop after 5 min (7 min grace) via `wake-idle-stop.timer`; wake URL (OCI Function + API Gateway, `functions/wake-helper/`) starts on visit |
+| Cost guard | PAYG; measured $0.042/hr while running; OCI Budget `Budget` $5/month, alert at 50% (email only) - see [../docs/costs.md](../docs/costs.md) |
 | Workflow | *Auto OCR + Title* (Document Added → tag `ocr-title`); created by `scripts/setup-workflow.py` |
 | Semantic search | **https://kenidocs.duckdns.org/semantic/** — same login as Paperless |
 
@@ -64,15 +66,20 @@ ssh -i $HOME\.ssh\oci_paperless -L 8000:127.0.0.1:8000 ubuntu@<vm-public-ip>
 # then browse http://localhost:8000
 ```
 
-## Cost status
+## Cost status (Pay-As-You-Go, on demand)
 
-This instance is **not** Always Free. It is `VM.Standard.E5.Flex`, running on the
-30-day trial credits (~$0.62/day).
+The tenancy was upgraded to **Pay-As-You-Go** on 2026-12-28 and the archive runs
+**on demand** on `VM.Standard.E5.Flex` (1 OCPU / 6 GB). It stops itself after 5
+minutes without web traffic and is woken by the serverless wake helper.
 
-- **Trial ends 2026-12-30.** From Dec 31 it bills roughly **$18/month**.
-- Before then: either migrate to a free A1 instance, or run
-  `scripts/9-teardown.ps1 -Force`.
-- Only `VM.Standard.A1.Flex` and `VM.Standard.E2.1.Micro` are Always Free.
+- Measured rate: **$0.042 per running hour** ($1.01/day at 24/7).
+- Typical usage (2-3 sessions a month, ~10 min each): **~$0.02-0.03/month**.
+- Always Free at this scale: 50 GB boot volume (200 GB pool), reserved public IP
+  while attached, Functions/API Gateway at our volume.
+- Budget guard: OCI Budget `Budget`, $5/month, alert at 50% ($2.50), evaluated
+  daily (email only - no hard stop).
+- Full numbers and how to check: [../docs/costs.md](../docs/costs.md).
+- Only `VM.Standard.A1.Flex` and `VM.Standard.E2.1.Micro` are Always Free;
   `2-create-instance.ps1` refuses a paid shape unless `-AllowPaidShape` is passed.
 
 Always Free limits (what the final free deployment must stay within):
@@ -90,10 +97,20 @@ Run from `cloud/scripts`. Each is idempotent; re-running is a no-op.
 | `1-create-network.ps1` | Windows | Compartment, VCN, gateway, route, security list, subnet |
 | `2-create-instance.ps1` | Windows | Launch the VM (refuses paid shapes without `-AllowPaidShape`) |
 | `5-install-docker.sh` | VM | Docker Engine + compose plugin |
+| `wake-idle-stop.py` | VM | Stop the instance after 5 min without web traffic (instance principal) |
+| `install-idle-stop.sh` | VM | Install the idle-stop systemd timer (rebuilds venv, verifies oci import) |
+| `instance-on.ps1` | Windows | Start the instance and wait for RUNNING + site 200 |
+| `instance-off.ps1` | Windows | Stop the instance |
+| `poll-a1-capacity.ps1` | Windows | Parked: tries an Always Free A1 launch in every AD (no longer run) |
+| `register-a1-poller.ps1` | Windows | Parked: Task Scheduler wrapper for the A1 poller |
 | `9-inventory.ps1` | Windows | Regenerate `resources.md` |
 | `9-teardown.ps1` | Windows | Delete everything, in dependency order |
 | `rotate-oci-key-passphrase.ps1` | Windows | Re-encrypt the API key |
 | `tests/run-tests.ps1` | Windows | Pester unit tests (no OCI calls) |
+
+The wake helper (OCI Function + API Gateway) lives in `functions/wake-helper/` -
+see its `README.md`. The idle-stop units are installed on the VM from
+`install-idle-stop.sh`.
 
 Before committing script changes:
 
@@ -127,10 +144,13 @@ Parked deliberately; not needed to prove the stack works.
       14+ attempts across 3 ADs failed. Once a slot appears, relaunch on
       `VM.Standard.A1.Flex` (2 OCPU / 12 GB), restore from `document_exporter`,
       then tear this instance down.
-- [ ] **A1 poller on the VM.** Once the stack is proven, run a cron on the box that
-      retries the A1 launch with backoff and stops after success, notifying via
-      ntfy. Needs an instance-principal dynamic group + policy so no key is
-      stored on the VM.
+- [x] **On-demand PAYG + wake helper.** A1 polling stopped (capacity never
+      opened; only A1.Flex is Always Free in `us-chicago-1` - `E2.1.Micro` is
+      not offered). Tenancy upgraded to PAYG 2026-12-28; the E5 instance sleeps
+      after 5 min idle (`wake-idle-stop.timer`) and wakes on visit via the
+      serverless OCI Function in `functions/wake-helper/` (auto-starts, loading
+      page until Paperless answers, then 302). See
+      `todo/on-demand-paid-fallback.md` and `../docs/costs.md`.
 - [x] **HTTPS + Android.** DuckDNS (`kenidocs.duckdns.org`) + Caddy on 80/443,
       auto-renewing Let's Encrypt cert. Guest `iptables` must allow 80/443 — see
       `gotchas/oci-networking.md`.

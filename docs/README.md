@@ -27,6 +27,7 @@ for OCR/embedding.
 | [operations.md](./operations.md) | Common commands, ingestion workflow, backup, gotchas |
 | [oci-key-rotation.md](./oci-key-rotation.md) | Rotating the OCI API key (passphrase vs key pair) |
 | [always-free.md](./always-free.md) | Always Free limits for the cloud deployment |
+| [costs.md](./costs.md) | Ongoing costs: measured E5 rate, sleep/wake, budget guard, what is free |
 | [../gotchas/](../gotchas/) | Non-obvious problems hit so far, split by domain |
 
 ## At a glance
