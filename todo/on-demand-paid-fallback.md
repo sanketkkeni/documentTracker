@@ -32,16 +32,20 @@ actually runs.
 - `cloud/functions/wake-helper/` - OCI Function (Python FDK, resource principal)
   serving a mobile-friendly Status / Start / Stop page, with the deploy runbook
   in its `README.md`.
-- **Wake helper DEPLOYED (v0.0.4)**: image `ord.ocir.io/axs8s1gfcz9h/wake-helper:0.0.4`
+- **Wake helper DEPLOYED (v0.0.6)**: image `ord.ocir.io/axs8s1gfcz9h/wake-helper:0.0.6`
   in OCIR; Fn app/function, dynamic group + policy, public API Gateway route
-  `/wake/` all active and tested. Behaviour:
+  `/wake/` all active and tested. Behaviour (every request needs
+  `?token=<WAKE_TOKEN>`; no/wrong token -> `403` and nothing starts; fail closed
+  when unset):
   - instance RUNNING and site answering -> 302 straight to `https://kenidocs.duckdns.org/`;
   - instance STOPPED -> **auto-starts** the instance and shows an auto-refreshing
     loading page (spinner, no Start button needed); redirects once Paperless
     actually answers;
-  - `?manage=1` -> manual control page (Stop button) while running.
-  - Wake URL + OCIDs are recorded in the gitignored `cloud/scripts/00-config.ps1`
-    and **not** in tracked files (the page is unauthenticated).
+  - `?manage=1&token=...` -> manual control page (Stop button) while running;
+    `?action=start|stop` also require the token.
+  - Family bookmark: `$WakeUrl?token=$WakeToken` (manage adds `&manage=1`).
+  - Wake URL + OCIDs + `$WakeToken` are recorded in the gitignored
+    `cloud/scripts/00-config.ps1` and **not** in tracked files.
   - Note: `PYTHONPATH=/python` is required in the image so `/python/bin/fdk`
     can import `fdk`.
 - **Reserved public IP**: `170.9.228.255`, assigned to the instance (stable

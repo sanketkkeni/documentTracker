@@ -13,7 +13,7 @@
         <mxCell id="users_box" value="Users" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=1 1;fillColor=#E8F4FD;strokeColor=#4A90D9;fontSize=14;fontStyle=1;verticalAlign=top" vertex="1" parent="1">
           <mxGeometry x="30" y="90" width="300" height="130" as="geometry" />
         </mxCell>
-        <mxCell id="browser" value="Browser / Paperless Mobile&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;LAN :8000 · :8090&lt;br&gt;HTTPS :443 (cloud)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
+        <mxCell id="browser" value="Browser / Paperless Mobile&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;localhost :8000 · :8090&lt;br&gt;HTTPS :443 (cloud)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A90D9" vertex="1" parent="1">
           <mxGeometry x="50" y="130" width="260" height="70" as="geometry" />
         </mxCell>
 

@@ -8,7 +8,7 @@ The repo contains **two deployments of the same stack**:
 
 | Deployment | Location | Key difference |
 |---|---|---|
-| **Local** | `paperless/` on Windows + Docker Desktop (WSL2) | LAN-accessible, binds `C:/paperless-ngx/processed`, paperless-ngx 3.1.3 |
+| **Local** | `paperless/` on Windows + Docker Desktop (WSL2) | Loopback-only (`localhost`), binds `C:/paperless-ngx/processed`, paperless-ngx 3.1.3 |
 | **Cloud** | `cloud/` on an Oracle Cloud Always Free VM (`/opt/paperless`) | HTTPS via Caddy, all ports bound `127.0.0.1`, paperless-ngx 3.6.0 |
 
 **Live URL**: https://kenidocs.duckdns.org (cloud; Paperless UI + `/semantic/` share one login)

@@ -56,8 +56,8 @@ When `REQUIRE_SESSION_AUTH` is off (tests / bare local runs), `allowed_doc_ids()
 
 | Surface | Local | Cloud |
 |---|---|---|
-| paperless-ngx `:8000` | `0.0.0.0` (LAN) — plain HTTP, login required | `127.0.0.1` only, behind Caddy HTTPS |
-| semantic-search `:8090` | `0.0.0.0`, session auth required | `127.0.0.1` only, behind Caddy `/semantic/*` |
+| paperless-ngx `:8000` | `127.0.0.1` only — plain HTTP (localhost) | `127.0.0.1` only, behind Caddy HTTPS |
+| semantic-search `:8090` | `127.0.0.1` only, session auth required | `127.0.0.1` only, behind Caddy `/semantic/*` |
 | paperless-gpt `:8080` | `127.0.0.1` | `127.0.0.1` |
 | vectordb | `127.0.0.1:15432` | `127.0.0.1:5432` |
 | keypool | internal only | internal only |
@@ -65,7 +65,7 @@ When `REQUIRE_SESSION_AUTH` is off (tests / bare local runs), `allowed_doc_ids()
 | 80/443 | n/a | public (ACME + HTTPS) |
 
 - Caddy sets HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN`, removes `Server`.
-- The local compose's `0.0.0.0` bindings are intentional for LAN/family access; on an untrusted network bind them to `127.0.0.1`.
+- Both compose files bind every published service to `127.0.0.1`; local access is `http://localhost:8000` / `:8090` only (LAN devices cannot reach them). If LAN access is ever needed, put a TLS reverse proxy in front rather than re-exposing plain HTTP.
 
 ## Input handling
 
@@ -90,7 +90,7 @@ See `code-review.md` for the full review. Status summary:
 | ID | Severity | Status |
 |---|---|---|
 | S-1 Real tenancy OCID in `00-config.example.ps1` | Medium | **Fixed** — placeholder |
-| S-2 Local compose binds `0.0.0.0` | Low | Open by design for LAN; session-auth protected |
+| S-2 Local compose binds `0.0.0.0` | Low | **Fixed** — bound to `127.0.0.1` |
 | S-3 `.bak` private-key copy on rotation failure | Low | Open |
 | S-4 keypool `/health` unauthenticated | Info | Internal only |
 | S-5 Dockerfiles run as root | Info | Internal only |

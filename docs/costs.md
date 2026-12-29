@@ -59,7 +59,9 @@ Zero cost at this scale:
 2. **Wake** - opening the wake URL calls the OCI Function (`wake-helper`). If
    the instance is STOPPED, the function starts it and returns an auto-refreshing
    loading page; once Paperless answers it redirects (302) to the site. If the
-   instance is RUNNING, it redirects immediately.
+   instance is RUNNING, it redirects immediately. Every wake request (including
+   the bare visit) requires the shared `WAKE_TOKEN` (`?token=...`) and fails
+   closed when it is unset, so an unknown visitor cannot wake the instance.
 3. **Fixed address** - the reserved public IP stays attached through stop/start,
    so `kenidocs.duckdns.org` is correct without updates.
 

@@ -162,7 +162,9 @@ Run from `cloud/scripts`. Each is idempotent; re-running is a no-op.
 
 The wake helper (OCI Function + API Gateway) lives in `functions/wake-helper/` -
 see its `README.md`. The idle-stop units are installed on the VM from
-`install-idle-stop.sh`.
+`install-idle-stop.sh`. Every wake request (including the bare auto-wake visit)
+requires the shared `WAKE_TOKEN` (`?token=...`) and fails closed when it is
+unset; the family bookmark therefore includes `?token=<WAKE_TOKEN>`.
 
 Before committing script changes:
 

@@ -371,7 +371,8 @@ Two independent deployments share this repo: the **local** Windows stack
   archive runs **on demand** on `VM.Standard.E5.Flex` (1 OCPU / 6 GB, measured
   **$0.042/hour**). It stops itself 5 min after the last web request
   (`wake-idle-stop.timer` on the VM) and wakes on visit via the OCI Function in
-  `cloud/functions/wake-helper/` (auto-start + loading page, then 302). Never
+  `cloud/functions/wake-helper/` (auto-start + loading page, then 302; every
+  request is token-gated by `WAKE_TOKEN`). Never
   leave it running 24/7. Measured costs and the budget guard: `docs/costs.md`.
 - **Scripts must be idempotent.** Every numbered script does get-or-create by
   display name. Re-running the whole sequence must be a no-op.

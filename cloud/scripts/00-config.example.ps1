@@ -78,3 +78,11 @@ $LaunchRetrySeconds = 60
 
 # Public half of the SSH key pair used to log into the VM.
 $SshPublicKeyPath = "$HOME\.ssh\oci_paperless.pub"
+
+# --- Wake helper (OCI Function + API Gateway) --------------------------------
+# The wake URL and function OCID are kept only in your real 00-config.ps1
+# (gitignored). Every wake request needs $WakeToken (also set as the function's
+# WAKE_TOKEN env var); the family bookmark is "$WakeUrl?token=$WakeToken" and
+# the manage page adds "&manage=1".
+$WakeUrl   = 'https://REPLACE_WITH_GATEWAY_HOST/wake/'
+$WakeToken = 'REPLACE_WITH_40_CHAR_RANDOM_TOKEN'

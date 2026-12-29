@@ -4,8 +4,8 @@ A tiny OCI Function that shows the archive status and starts/stops the main
 `paperless` instance. No VM and no API keys: the function authenticates with its
 resource principal. The page is mobile-friendly (Android + PC).
 
-- `func.py` — the function (returns HTML on GET, handles `?action=start` /
-  `?action=stop`)
+- `func.py` — the function (returns HTML on GET; auto-wakes, plus admin
+  controls `?manage=1` / `?action=start|stop` gated by `WAKE_TOKEN`)
 - `func.yaml` — Fn deployment manifest
 - `requirements.txt` — Python FDK + OCI SDK
 
@@ -50,11 +50,31 @@ From this folder (`cloud/functions/wake-helper/`):
 fn deploy --app wake-helper
 ```
 
-Then set its environment variables (do NOT put the OCID in code):
+Then set its environment variables (do NOT put the OCID or token in code):
 
 ```powershell
 fn config function wake-helper wake-helper ARCHIVE_INSTANCE_OCID <archive-instance-ocid>
 fn config function wake-helper wake-helper HEALTH_URL https://kenidocs.duckdns.org/
+fn config function wake-helper wake-helper WAKE_TOKEN <40-char-random-token>
+```
+
+`WAKE_TOKEN` is required on every request (`?token=...`) - the bare wake visit
+can start the instance, so it is gated too. Leave it unset and every request
+returns `403` (fail closed). The family bookmark is the wake URL with
+`?token=<WAKE_TOKEN>` appended (the manage link adds `&manage=1`).
+
+Generate one with:
+
+```powershell
+-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 40 | %{[char]$_})
+```
+
+When updating env with the OCI CLI instead of Fn, `--config` replaces the whole
+function config map, so include the existing keys too:
+
+```powershell
+oci fn function update container-function --function-id <function-ocid> --force `
+  --config '{"ARCHIVE_INSTANCE_OCID":"<archive-instance-ocid>","HEALTH_URL":"https://kenidocs.duckdns.org/","WAKE_TOKEN":"<token>"}'
 ```
 
 ## 4. IAM: let the function start/stop the archive
@@ -98,7 +118,8 @@ CNAME.
 
 ## How it behaves
 
-- `GET /` — auto-wake:
+- `GET /?token=<WAKE_TOKEN>` — auto-wake. Any request without a valid token is
+  `403` and does not start the instance:
   - instance **RUNNING** and the site answering → `302` straight to
     `https://kenidocs.duckdns.org/` (Paperless).
   - instance **STOPPED** → the function calls `instance_action START` itself
@@ -107,15 +128,29 @@ CNAME.
   - instance **STARTING/PROVISIONING** or RUNNING but services still booting
     (the function health-checks `HEALTH_URL` with a short TLS liveness check)
     → same auto-refreshing loading page.
-- `?manage=1` — the manual control page (status, Open archive, Stop archive
-  while running, Start archive while stopped). Not linked from the auto-wake
-  flow; kept for admin use.
-- `?action=start` / `?action=stop` — manual start / stop (used by the manage
-  page).
+- `?manage=1&token=<WAKE_TOKEN>` — the manual control page (status, Open
+  archive, Stop archive while running, Start archive while stopped). Not linked
+  from the auto-wake flow; kept for admin use. Without a valid `token` it
+  returns `403`.
+- `?action=start` / `?action=stop` (also require `&token=<WAKE_TOKEN>`) — manual
+  start / stop, used by the manage page. Stop redirects to the manage page, not
+  the bare wake URL (which would immediately auto-start the instance again).
 - `Cache-Control: no-store` on all pages so a phone doesn't cache the loading
   page.
-- Env: `ARCHIVE_INSTANCE_OCID`, `HEALTH_URL`, optional `REFRESH_SECONDS`
-  (default `5`).
+- Env: `ARCHIVE_INSTANCE_OCID`, `HEALTH_URL`, `WAKE_TOKEN` (admin controls;
+  unset = disabled), optional `REFRESH_SECONDS` (default `5`).
+
+## Security
+
+- Every request (`GET /`, `?manage=1`, `?action=start|stop`) requires the shared
+  `WAKE_TOKEN`, compared in constant time (`hmac.compare_digest`). An unset
+  token fails closed (`403`), so an unknown visitor with the wake URL cannot
+  start, stop or manage the instance.
+- The family bookmark is the wake URL with `?token=<WAKE_TOKEN>` appended; the
+  manage page uses `?manage=1&token=<WAKE_TOKEN>`.
+- The token travels in the query string, so it can appear in browser history
+  and proxy/access logs. Treat any tokenized URL as a secret; it is documented
+  only in the gitignored `cloud/scripts/00-config.ps1`.
 
 ### Deploying an updated image (what actually works)
 

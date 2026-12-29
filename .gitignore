@@ -15,6 +15,9 @@ paperless/db/
 # Local tool config
 .commandcode/
 
+# Security review notes (local only)
+SECURITY-REVIEW.md
+
 # Cloud deployment secrets
 cloud/scripts/00-config.env
 cloud/scripts/00-config.ps1

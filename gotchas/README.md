@@ -15,7 +15,7 @@ the whole history.
 | [oci-iam.md](./oci-iam.md) | Compartments, identity domains, eventual consistency, admin scope |
 | [oci-networking.md](./oci-networking.md) | Route tables, security lists, JSON payloads for the CLI |
 | [oci-compute.md](./oci-compute.md) | Launch retries, capacity, images, public IPs |
-| [cloud-stack.md](./cloud-stack.md) | The containers on the VM: allowed hosts, startup noise, keypool |
+| [cloud-stack.md](./cloud-stack.md) | The containers on the VM: allowed hosts, startup noise, keypool; wake-helper admin token + Stop redirect |
 | [paperless-auth.md](./paperless-auth.md) | Login failures, lockout app, Django admin URL traps, allauth rate limits |
 | [postgres.md](./postgres.md) | `POSTGRES_PASSWORD` only applies on first init; rotating it |
 | [oci-credentials.md](./oci-credentials.md) | `pass_phrase`, DPAPI, API-key trailer, rotation |

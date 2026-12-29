@@ -1,16 +1,24 @@
 """OCI Function: wake the archive automatically and land the visitor on paperless.
 
+Every request needs the shared WAKE_TOKEN (?token=...) because the bare wake
+visit can start the instance. Use the tokenized link:
+  .../wake/?token=<WAKE_TOKEN>            wake / open the archive
+  .../wake/?manage=1&token=<WAKE_TOKEN>   manual control page
+  ?action=start|stop&token=<WAKE_TOKEN>   manual start / stop
+
 GET / behaves like the archive's front door:
   * instance RUNNING and the site answering -> 302 to HEALTH_URL (paperless)
   * instance STOPPED -> starts it and serves an auto-refreshing loading page
   * instance starting / services still booting -> auto-refreshing loading page
-?manage=1 shows the manual control page; ?action=start/stop remain for it.
 
 Uses the function's resource principal, so no API keys are stored. Required env:
   ARCHIVE_INSTANCE_OCID  OCID of the main archive instance
   HEALTH_URL             app URL (default https://kenidocs.duckdns.org/)
+  WAKE_TOKEN             shared secret required on every request;
+                         unset = all requests disabled (fail closed, 403)
 """
 
+import hmac
 import os
 import ssl
 import urllib.error
@@ -23,6 +31,10 @@ from fdk import response
 INSTANCE_OCID = os.environ["ARCHIVE_INSTANCE_OCID"]
 HEALTH_URL = os.environ.get("HEALTH_URL", "https://kenidocs.duckdns.org/")
 REFRESH_SECONDS = int(os.environ.get("REFRESH_SECONDS", "5"))
+
+# Shared secret required on every request (the bare wake visit can start the
+# instance). Unset means all requests are denied (fail closed, 403).
+WAKE_TOKEN = os.environ.get("WAKE_TOKEN", "").strip()
 
 # Liveness only - the response body is never trusted or parsed.
 _SSL = ssl._create_unverified_context()
@@ -53,6 +65,39 @@ def site_ready(timeout=6):
         return 200 <= exc.code < 400
     except Exception:
         return False
+
+
+def authorized(presented):
+    """True only when the shared WAKE_TOKEN is configured and matches."""
+    if not WAKE_TOKEN:
+        return False
+    return hmac.compare_digest(presented or "", WAKE_TOKEN)
+
+
+def wake_href():
+    return "?token=" + urllib.parse.quote(WAKE_TOKEN, safe="")
+
+
+def control_href(action):
+    token = urllib.parse.quote(WAKE_TOKEN, safe="")
+    return "?action=" + action + "&token=" + token
+
+
+def manage_href():
+    token = urllib.parse.quote(WAKE_TOKEN, safe="")
+    return "?manage=1&token=" + token
+
+
+def forbidden(ctx):
+    return response.Response(
+        ctx,
+        status_code=403,
+        response_data="Forbidden: this link requires a valid token.",
+        headers={
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 PAGE = """<!doctype html>
@@ -132,14 +177,24 @@ def handler(ctx, data=None):
     query = urllib.parse.parse_qs(parsed.query)
     action = query.get("action", [None])[0]
     manage = query.get("manage", [None])[0]
+    token = query.get("token", [None])[0]
 
-    if action == "start":
-        start_instance()
-        return loading_page(ctx, "Starting the server...")
+    # Every request needs the shared token: the bare wake visit can start the
+    # instance, and the admin actions can stop it or expose controls. Unset
+    # WAKE_TOKEN fails closed (403).
+    if not authorized(token):
+        return forbidden(ctx)
 
     if action == "stop":
         compute().instance_action(INSTANCE_OCID, "STOP")
-        return redirect(ctx, parsed.path or "/")
+        # Land on the manage page, not the bare wake URL: the bare URL
+        # auto-starts a stopped instance and would undo the stop.
+        return redirect(ctx, manage_href())
+
+    if action == "start":
+        start_instance()
+        # Back to the wake flow, which waits and then redirects to Paperless.
+        return redirect(ctx, parsed.path + wake_href())
 
     state = state_name()
 
@@ -149,11 +204,11 @@ def handler(ctx, data=None):
             refresh = '<meta http-equiv="refresh" content="10" />'
         if state == "RUNNING":
             body = '<a class="btn open" href="' + HEALTH_URL + '">Open archive</a>'
-            body += '<a class="btn stop" href="?action=stop">Stop archive</a>'
+            body += '<a class="btn stop" href="' + control_href("stop") + '">Stop archive</a>'
         elif state in ("STARTING", "PROVISIONING", "STOPPING"):
             body = "<p>Transitioning&#8230;</p>"
         else:
-            body = '<a class="btn start" href="?action=start">Start archive</a>'
+            body = '<a class="btn start" href="' + control_href("start") + '">Start archive</a>'
         return response.Response(
             ctx,
             response_data=PAGE.format(state=state, body=body, refresh=refresh),

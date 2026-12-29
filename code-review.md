@@ -27,6 +27,7 @@ An OCID is an identifier, not a credential — but it is tied to the owner's OCI
 `paperless/docker-compose.yml`: `webserver` → `"8000:8000"`, `semantic-search` → `"${SEMANTIC_SEARCH_PORT}:8090"` (no `127.0.0.1` prefix).
 The cloud compose correctly binds everything to `127.0.0.1`. Locally this exposes paperless-ngx (plain-HTTP login) and the search API to the LAN. `semantic-search` is protected by `REQUIRE_SESSION_AUTH=true`, but paperless-ngx itself is HTTP with no TLS.
 **Fix (if LAN access is not the point):** bind both to `127.0.0.1`. If LAN access *is* intended (family use), document that and rely on the session-auth gate.
+**Status: fixed.** `paperless/docker-compose.yml` now maps `127.0.0.1:8000:8000` and `127.0.0.1:${SEMANTIC_SEARCH_PORT}:8090`; LAN devices can no longer reach either. Access is via `http://localhost:8000` / `:8090`.
 
 ### S-3 (Low) — Passphrase rotation can leave a `.bak` copy of the private key
 `cloud/scripts/rotate-oci-key-passphrase.ps1` does `Copy-Item $KeyPath "$KeyPath.bak"` then `Move-Item $tmpPem $KeyPath`, and `Remove-Item "$KeyPath.bak" -ErrorAction SilentlyContinue`. If the final removal fails (or is interrupted), a second copy of the API private key is left on disk, un-ACL-restricted.

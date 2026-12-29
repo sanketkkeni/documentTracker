@@ -609,3 +609,24 @@ for `kishor`, 1 for `test`, while superuser `skkeni04` stays global).
 Note the group also grants other global permissions deliberately (`all access`
 is 177 permissions after removing this one) — only `view_global_statistics` has
 this per-user-count side effect.
+
+## Wake helper: manual Stop undid itself, and admin controls were open
+
+**Symptom:** stopping the archive from the wake URL's manage page did not keep
+it stopped — the page redirected to the bare wake URL, which saw STOPPED and
+called START again. Separately, anyone with the wake URL could hit
+`?action=stop` or `?manage=1` without credentials (a denial-of-service and a
+cost lever on a PAYG instance).
+
+**Cause:** `?manage=1` and `?action=start|stop` were unauthenticated, and the
+stop handler redirected to `/` (the auto-wake path) instead of staying on the
+manage page.
+
+**Fix (wake-helper 0.0.5, tightened in 0.0.6):** `WAKE_TOKEN` (function env
+var) is required on every request — the bare wake visit, `?manage=1`,
+`?action=start|stop` — compared with `hmac.compare_digest`; unset fails closed
+(403) and nothing starts. Stop now redirects to `?manage=1&token=...`, and
+`?action=start` returns to `?token=...`. The family bookmark is
+`$WakeUrl?token=$WakeToken`; both live only in the gitignored
+`cloud/scripts/00-config.ps1` (`$WakeUrl`, `$WakeToken`). Never put them in a
+tracked file.

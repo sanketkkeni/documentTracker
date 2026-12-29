@@ -53,9 +53,11 @@ a measured **$0.042 per running hour**.
 - **Wake:** the wake URL (API Gateway -> OCI Function `wake-helper`, resource
   principal) checks the instance state. RUNNING + site answering -> 302 to the
   site; STOPPED -> starts the instance and returns an auto-refreshing loading
-  page until Paperless responds, then 302. `?manage=1` is the manual control
-  page. The URL is unauthenticated and lives in the gitignored
-  `scripts/00-config.ps1`.
+  page until Paperless responds, then 302. Every request (`GET /`, `?manage=1`,
+  `?action=start|stop`) requires the shared `WAKE_TOKEN` (`?token=...`); unset
+  `WAKE_TOKEN` fails closed (`403`), so an unknown visitor cannot wake, stop or
+  manage the instance. The family bookmark is the wake URL + `?token=...`. The
+  wake URL and token live in the gitignored `scripts/00-config.ps1`.
 - **Reserved IP** keeps DuckDNS constant across stop/start.
 - Details and measured costs: `docs/costs.md`.
 
