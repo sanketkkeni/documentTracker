@@ -16,24 +16,25 @@ Think of it as a **private, searchable family archive**. Scan or photograph pape
 - titled automatically (`PAN card - Person name`) and renamed on disk,
 - findable from **natural-language search** (synonyms, acronyms, cross-language).
 
-Documents are visible to the right people: each user has their own account, documents are ownership-scoped, and the search page reuses the Paperless login.
+Documents are visible to the right people: each user has their own account, documents are ownership-scoped, and the search page reuses the Paperless login. Documents added on either instance can be kept in sync with the other (see [Two-way sync](#two-way-sync-local--cloud)).
 
 ---
 
 ## Features
 
-- **Automatic ingestion** — drop files into `paperless/consume/` or upload via the Paperless UI / API / mail
-- **Gemini vision OCR** — handwritten + Devanagari/English; Tesseract is deliberately disabled
-- **AI titles + English translation** — one `ocr-title` workflow: OCR then `Document name - Person name`
+- **Automatic ingestion** — drop files into `paperless/consume/` or upload via the Paperless UI / API / mail ([docs/operations.md](./docs/operations.md))
+- **Gemini vision OCR** — handwritten + Devanagari/English; Tesseract is deliberately disabled ([docs/ocr-pipeline.md](./docs/ocr-pipeline.md))
+- **AI titles + English translation** — one `ocr-title` workflow: OCR then `Document name - Person name` ([tech-docs/05-ocr-pipeline.md](./tech-docs/05-ocr-pipeline.md))
 - **Filename normalisation** — `{title}` format applied automatically on title save
-- **EXIF orientation repair** — detects the correct angle with Tesseract OSD (invalid *and* stale tags), lossless
-- **Duplicate detection** — re-uploads rejected; trashed documents no longer block re-uploads
-- **Key rotation + model fallback** — `keypool` rotates Gemini API keys per `project/model` and falls back across OCR models
-- **Semantic search** — pgvector cosine similarity over 1536-d embeddings, with per-user document filtering
-- **Pipeline watcher** — live OCR/title phases, progress from real page counters, durable run history with model + key used
-- **Cloud deployment (on demand)** — Oracle Cloud Pay-As-You-Go VM that sleeps when idle and wakes via a serverless OCI Function; Caddy HTTPS, budget alerts, idempotent OCI scripts; typical cost ~$0.02-0.03/month
-- **Multi-user security** — session-cookie auth, ownership scoping, superuser-only reindex, explicit user deletion (reassign or purge)
-- **Login lockout (cloud)** — after 5 failed logins an account is deactivated until an admin unlocks it (`manage.py unlock_user` or Django admin at `/admin/auth/user/`)
+- **EXIF orientation repair** — detects the correct angle with Tesseract OSD (invalid *and* stale tags), lossless ([tech-docs/05-ocr-pipeline.md](./tech-docs/05-ocr-pipeline.md))
+- **Duplicate detection** — re-uploads rejected; trashed documents no longer block re-uploads ([docs/operations.md](./docs/operations.md))
+- **Key rotation + model fallback** — `keypool` rotates Gemini API keys per `project/model` and falls back across OCR models ([docs/keypool.md](./docs/keypool.md))
+- **Semantic search** — pgvector cosine similarity over 1536-d embeddings, with per-user document filtering ([docs/semantic-search.md](./docs/semantic-search.md))
+- **Pipeline watcher** — live OCR/title phases, progress from real page counters, durable run history with model + key used ([docs/semantic-search.md](./docs/semantic-search.md))
+- **Cloud deployment (on demand)** — Oracle Cloud Pay-As-You-Go VM that sleeps when idle and wakes via a serverless OCI Function; Caddy HTTPS, budget alerts, idempotent OCI scripts; typical cost ~$0.02-0.03/month ([docs/costs.md](./docs/costs.md), [cloud/README.md](./cloud/README.md), [cloud/functions/wake-helper/README.md](./cloud/functions/wake-helper/README.md))
+- **Multi-user security** — session-cookie auth, ownership scoping, superuser-only reindex, explicit user deletion (reassign or purge) ([tech-docs/07-security.md](./tech-docs/07-security.md))
+- **Login lockout (cloud)** — after 5 failed logins an account is deactivated until an admin unlocks it (`manage.py unlock_user` or Django admin at `/admin/auth/user/`) ([cloud/lockout/README.md](./cloud/lockout/README.md), [gotchas/paperless-auth.md](./gotchas/paperless-auth.md))
+- **Two-way sync** — `paperless/sync/` keeps local and cloud in step (checksum-matched documents, labels, owners, delete propagation, no re-OCR; cloud is the golden source) ([paperless/sync/README.md](./paperless/sync/README.md))
 
 ---
 
@@ -93,11 +94,12 @@ documentTracker/
 │   ├── 03-backend.md             # keypool, semantic-search, ingest scripts
 │   ├── 04-frontend.md            # Search page + pipeline page
 │   ├── 05-ocr-pipeline.md        # Workflow, prompts, tags, orientation, dedupe
-│   ├── 06-cloud-deployment.md    # Oracle Cloud, Caddy, OCI scripts
+│   ├── 06-cloud-deployment.md    # Oracle Cloud, Caddy, OCI scripts, sleep/wake, lockout
 │   ├── 07-security.md            # Auth, permissions, secrets, exposure
 │   └── 08-build-deploy.md        # Deploy, tests, operations
-├── docs/                         # Per-subsystem reference docs
+├── docs/                         # Per-subsystem reference docs (costs, operations, …)
 ├── gotchas/                      # Problems hit, one file per domain
+├── todo/                         # Parked plans (index in todo/README.md)
 ├── plan/                         # Deployment / roadmap notes
 ├── paperless/                    # Local stack (Windows Docker Desktop)
 │   ├── docker-compose.yml        # 7 services
@@ -108,12 +110,16 @@ documentTracker/
 │   ├── prompts/                  # OCR + title prompt templates, workflow
 │   ├── scripts/                  # orientation.py, fix-orientation.py, sitecustomize.py
 │   ├── keypool/                  # Gemini key-rotation proxy (uv project)
-│   └── semantic-search/          # Indexer + search API + static pages (uv project)
+│   ├── semantic-search/          # Indexer + search API + static pages (uv project)
+│   └── sync/                     # Two-way local <-> cloud sync (README + tests)
 └── cloud/                        # Oracle Cloud deployment
     ├── docker-compose.cloud.yml  # Cloud variant (127.0.0.1 + Caddy)
     ├── .env.cloud.example
+    ├── lockout/                  # Custom Django app: 5 failed logins -> deactivate
+    ├── functions/wake-helper/    # OCI Function + API Gateway wake page
+    ├── prefect/                  # Parked A1 capacity poller (Prefect)
     ├── README.md
-    └── scripts/                  # OCI provisioning, deploy, HTTPS, inventory, teardown
+    └── scripts/                  # OCI provisioning, deploy, HTTPS, inventory, teardown, idle-stop, on/off
 ```
 
 ---
@@ -187,6 +193,32 @@ The cloud VM is **on demand**: it stops itself after **5 minutes without web tra
 - Typical usage (2-3 short sessions a month): **~$0.02-0.03/month** at the measured $0.042/hour running rate - see [`docs/costs.md`](./docs/costs.md).
 - The wake URL, reserved IP and OCIDs live in the gitignored `cloud/scripts/00-config.ps1` (the wake page is unauthenticated, so it is not in tracked files).
 - Details: [`cloud/functions/wake-helper/README.md`](./cloud/functions/wake-helper/README.md), [`cloud/scripts/wake-idle-stop.py`](./cloud/scripts/wake-idle-stop.py), [`cloud/scripts/install-idle-stop.sh`](./cloud/scripts/install-idle-stop.sh).
+- Quick status check: `cloud\scripts\instance-status.ps1` (prints the OCI lifecycle state + the site's HTTP status; add `-Watch` to poll). Or without OCI auth: `curl.exe -s -o NUL -w "%{http_code}" --max-time 5 https://kenidocs.duckdns.org/accounts/login/` (200 = up, 502 = booting, timeout/000 = stopped). The wake URL returns `302` when running/ready and `200` while stopped/booting (visiting it starts a stopped VM, so it is not a passive check).
+
+### Two-way sync (local <-> cloud)
+
+`paperless/sync/` keeps the local and cloud instances in sync over the REST
+APIs: documents matched by the SHA-256 checksum of the original file, shared
+labels (tags, correspondents, document types, storage paths, custom fields),
+owners mapped by username (missing ones auto-created inactive, no password;
+admin activates them), opt-in
+delete propagation (`--delete`, soft delete to trash), no re-OCR, and cloud ->
+local settings (config + workflow enabled/order; cloud is the golden source).
+
+```powershell
+cd paperless\sync
+Copy-Item .env.example .env        # once: fill in LOCAL_TOKEN / CLOUD_TOKEN
+python sync.py --dry-run           # show the plan, change nothing
+python sync.py                     # both directions (+ settings cloud -> local)
+python sync.py --push              # local -> cloud only (local is the source)
+python sync.py --pull              # cloud -> local only (cloud is the source)
+python sync.py --delete            # also propagate deletions to the other side's trash
+```
+
+The tool wakes the cloud VM automatically if it is asleep (its API calls also
+keep the idle timer reset). State is `paperless/sync-state.json` (gitignored).
+Details and the golden-seed procedure: [`paperless/sync/README.md`](./paperless/sync/README.md);
+operations summary in [`docs/operations.md`](./docs/operations.md).
 
 ---
 
@@ -197,6 +229,7 @@ The cloud VM is **on demand**: it stops itself after **5 minutes without web tra
 | `paperless/keypool` | `cd paperless/keypool; uv run pytest` | 100% |
 | `paperless/semantic-search` | `cd paperless/semantic-search; uv run pytest` | 100% |
 | `paperless/scripts` | `cd paperless/scripts; uv run pytest` | 100% |
+| `paperless/sync` | `cd paperless\sync; python -m pytest` | unit tests (plan/diff) |
 | `cloud/scripts` (Pester) | `cd cloud\scripts\tests; .\run-tests.ps1` | 53 tests |
 
 Tests are unit tests — no Postgres, Gemini or network required.
@@ -209,6 +242,11 @@ Tests are unit tests — no Postgres, Gemini or network required.
 |---|---|
 | [`tech-docs/`](./tech-docs/README.md) | **Start here** — architecture (mermaid + drawio), infra, data model, backend, frontend, OCR pipeline, cloud, security, build/deploy |
 | [`docs/`](./docs/README.md) | Detailed per-subsystem reference (keypool, semantic search, OCR, operations, key rotation, Always Free, costs) |
+| [`cloud/README.md`](./cloud/README.md) | OCI deployment, cost status, sleep/wake, login lockout, scripts, teardown |
+| [`cloud/functions/wake-helper/README.md`](./cloud/functions/wake-helper/README.md) | Wake URL / OCI Function deploy runbook |
+| [`cloud/lockout/README.md`](./cloud/lockout/README.md) | Login lockout: 5 failed logins -> permanent lock until admin unlocks |
+| [`paperless/sync/README.md`](./paperless/sync/README.md) | Two-way local <-> cloud sync tool + golden-seed procedure |
+| [`todo/`](./todo/README.md) | Parked plans (new-device login alert, …) |
 | [`gotchas/`](./gotchas/README.md) | Real problems encountered and fixed, grouped by domain |
 | [`code-review.md`](./code-review.md) | Security/robustness review with statuses |
 | [`AGENTS.md`](./AGENTS.md) | Conventions and key decisions for contributors / AI assistants |

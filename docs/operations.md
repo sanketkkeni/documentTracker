@@ -509,3 +509,29 @@ as a separate row (`pipeline_runs.run_type`), including which model and which
 - `paperless-gpt` (8080) has no auth of its own but is bound to `127.0.0.1`.
 - Do not expose 8090 to the internet without a reverse proxy that terminates
   HTTPS and forwards the session cookie.
+
+## Two-way sync (local <-> cloud)
+
+`paperless/sync/` keeps the local and cloud paperless-ngx instances in sync
+over their REST APIs. See [`paperless/sync/README.md`](../paperless/sync/README.md).
+
+```powershell
+cd paperless\sync
+python sync.py --dry-run      # show the plan (no changes)
+python sync.py                # both directions + settings cloud -> local
+python sync.py --push         # local -> cloud only (local is the source)
+python sync.py --pull         # cloud -> local only (cloud is the source)
+python sync.py --delete       # propagate deletions (soft delete to trash)
+```
+
+- Documents are matched by SHA-256 of their original file (`checksum`);
+  labels are created by name; owners are mapped by username and auto-created on
+  the target **inactive** without a password (an admin must activate and set a
+  password); `--delete` tombstones prevent resurrection.
+- No re-OCR: the target's native workflows are disabled during the import and
+  the OCR content is patched back from the source.
+- State lives in `paperless/sync-state.json` (gitignored); config in
+  `paperless/sync/.env` (gitignored, copy `.env.example`).
+- The cloud instance is the golden source: it was exported with
+  `document_exporter` and seeded into a freshly wiped local instance with
+  `document_importer` (see the sync README for the exact steps).

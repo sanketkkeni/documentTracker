@@ -91,6 +91,7 @@ administrator to unlock it."* See `cloud/lockout/README.md`.
 | `wake-idle-stop.py` | Stops the instance after 300 s without web traffic (systemd timer on VM) |
 | `install-idle-stop.sh` | Installs the idle-stop service + timer on the VM |
 | `instance-on.ps1` / `instance-off.ps1` | Start / stop the instance from the PC and wait for the site |
+| `instance-status.ps1` | Read-only: lifecycle state + site HTTP status (`-Watch` to poll every few seconds) |
 | `poll-a1-capacity.ps1` | Tries an Always Free `VM.Standard.A1.Flex` launch in every AD of `us-chicago-1` (home region only); idempotent; run via Prefect or Task Scheduler |
 | `register-a1-poller.ps1` | Windows Task Scheduler wrapper for the poller (alternative to the Prefect deployment) |
 | `tests/` | Pester tests for `OciCommon.psm1` (53 tests) |
@@ -150,6 +151,7 @@ Two phases because the paperless API token cannot exist until paperless-ngx has 
 | Recreate after `.env` edit | `docker compose up -d --force-recreate <service>` |
 | Check live model | `curl -s http://127.0.0.1:8091/health` |
 | Check HTTPS headers | `curl -sI https://kenidocs.duckdns.org` |
+| Instance / site status | `scripts/instance-status.ps1` (OCI lifecycle state + site HTTP; `-Watch` to poll) — or `curl -s -o /dev/null -w '%{http_code}' https://kenidocs.duckdns.org/accounts/login/` (200 up, 502 booting, 000 stopped); wake URL: 302 = running/ready, 200 = loading/Start page (opening it starts a stopped VM - not passive) |
 | Start / stop instance | `scripts/instance-on.ps1` / `scripts/instance-off.ps1`, or the wake URL (`functions/wake-helper/`) |
 | Migrate archive | `document_exporter` on source → `document_importer` on target; then re-assign owners and rebuild paperless index (see `gotchas/cloud-stack.md`) |
 | Delete a user | `docker compose exec -T webserver python /usr/src/paperless/scripts/delete-user.py --username <u> [--reassign-to <t> \| --purge] --yes` |

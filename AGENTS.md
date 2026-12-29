@@ -439,5 +439,6 @@ cloud/
 - `gotchas/` — problems already solved, one file per domain; read before debugging
 - `docs/always-free.md` — Always Free limits the deployment must not exceed
 - `docs/costs.md` — measured ongoing costs, sleep/wake cost model, budget guard
+- `paperless/sync/README.md` — two-way local <-> cloud sync tool (documents, labels, owners, settings, deletes)
 - `cloud/functions/wake-helper/README.md` — wake URL / OCI Function deploy
 - `docs/oci-key-rotation.md` — rotating the OCI API key

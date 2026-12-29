@@ -39,3 +39,7 @@ desktop.ini
 
 # Runtime logs
 *.log
+
+# Two-way sync tool: local config + checksum/tombstone state
+paperless/sync/.env
+paperless/sync-state.json

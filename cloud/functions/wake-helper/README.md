@@ -140,3 +140,11 @@ The OCI CLI is the path used here (not Fn CLI). From the OCI CLI with the
 - A stopped instance has no listening ports, so `https://kenidocs.duckdns.org`
   is unreachable until the wake URL is opened (which starts it automatically
   now) or someone runs the start script.
+- Quick status checks (full details in `../../README.md`):
+  - `scripts/instance-status.ps1` (from `cloud/scripts/`) - OCI lifecycle state
+    + site HTTP status; add `-Watch` to poll.
+  - `curl.exe -s -o NUL -w "%{http_code}" --max-time 5 https://kenidocs.duckdns.org/accounts/login/`
+    -> `200` running + ready, `502` VM up/stack booting, `000`/timeout stopped.
+  - The wake URL itself: `302` -> site (running + ready), `200` -> loading/Start
+    page (stopped or booting). Not passive - opening the wake URL when the VM is
+    stopped starts it.

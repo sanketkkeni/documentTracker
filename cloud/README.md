@@ -25,6 +25,28 @@ never modified for cloud work.
 `resources.md` (gitignored) holds the exact OCIDs and the VM's public IP;
 regenerate it with `scripts/9-inventory.ps1`.
 
+## Quick status check
+
+```powershell
+# 1. Authoritative lifecycle state + site HTTP status (read-only, needs OCI auth)
+cd cloud\scripts
+.\instance-status.ps1                              # one shot
+.\instance-status.ps1 -Watch -IntervalSeconds 5    # poll every 5 s
+
+# 2. Fastest - HTTP probe, no OCI auth needed
+curl.exe -s -o NUL -w "%{http_code}" --max-time 5 https://kenidocs.duckdns.org/accounts/login/
+#   200 = VM running + paperless ready | 502 = VM up, stack still booting | 000/timeout = stopped
+
+# 3. Wake URL (the gateway hostname is in the gitignored 00-config.ps1)
+curl.exe -s -o NUL -w "%{http_code} %{redirect_url}" https://<gateway>/wake/
+#   302 -> https://kenidocs.duckdns.org/ (running + ready) | 200 = loading/Start page (stopped or booting)
+#   NOTE: NOT passive - if the VM is stopped, opening the wake URL starts it.
+```
+
+`instance-status.ps1` never starts or stops anything; it only reads the OCI
+lifecycle state and does an HTTP GET. Use `instance-on.ps1` / `instance-off.ps1`
+or the wake URL to change state.
+
 ## Deploy procedure
 
 Two phases, because the DRF API token cannot exist until paperless-ngx has run once.
@@ -105,6 +127,15 @@ Or Django admin: log in as a superuser, open
 `/admin/auth/user/` (note: `/admin/users/` is a 404), open the user and tick
 *Active*. Details: `lockout/README.md`.
 
+## Two-way sync with local
+
+The local and cloud instances are kept in sync by `paperless/sync/` (documents
+matched by checksum, shared labels, owners by username - auto-created inactive
+when missing -, opt-in delete propagation, no re-OCR). The cloud instance is the
+golden source for settings and was used to seed local via
+`document_exporter`/`document_importer`. See
+[../paperless/sync/README.md](../paperless/sync/README.md).
+
 ## Scripts
 
 Run from `cloud/scripts`. Each is idempotent; re-running is a no-op.
@@ -121,6 +152,7 @@ Run from `cloud/scripts`. Each is idempotent; re-running is a no-op.
 | `install-idle-stop.sh` | VM | Install the idle-stop systemd timer (rebuilds venv, verifies oci import) |
 | `instance-on.ps1` | Windows | Start the instance and wait for RUNNING + site 200 |
 | `instance-off.ps1` | Windows | Stop the instance |
+| `instance-status.ps1` | Windows | Read-only: lifecycle state + site HTTP status (`-Watch` to poll) |
 | `poll-a1-capacity.ps1` | Windows | Parked: tries an Always Free A1 launch in every AD (no longer run) |
 | `register-a1-poller.ps1` | Windows | Parked: Task Scheduler wrapper for the A1 poller |
 | `9-inventory.ps1` | Windows | Regenerate `resources.md` |
