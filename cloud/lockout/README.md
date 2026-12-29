@@ -11,6 +11,17 @@ locked until an admin reactivates it.
   to allauth's built-in temporary rate limit.
 - Lock means `is_active = False`: Django's auth backend refuses the account,
   existing sessions stop working, and it stays locked across restarts.
+- **What the user sees:** the login page shows **"This account is locked after
+  too many failed login attempts. Ask an administrator to unlock it."** for
+  every attempt on a locked account — any password, on the web login form,
+  even after allauth's temporary 5-minute limit has expired. (The 5th wrong
+  attempt itself still shows the generic "username and/or password...
+  not correct" error; the lock message starts from the 6th attempt.) The
+  inactive-account page (`/accounts/account_inactive/`) uses the same wording.
+  The app patches paperless's allauth adapter message and template override
+  for this. `/api/token/` still returns DRF's generic HTTP 400.
+  Note: allauth's `too_many_login_attempts` text is replaced globally, so a
+  rate-limited *unknown* username sees the same wording.
 
 ## Unlock / inspect (on the VM, from `/opt/paperless`)
 

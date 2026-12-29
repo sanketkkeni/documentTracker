@@ -25,8 +25,11 @@ than `/wake/` there is 404.
 
 ## Locked-out user: "This account is inactive" after 5 failed logins
 
-**Symptom:** a user suddenly cannot log in — correct password redirects to
-`/accounts/account_inactive/` with "This account is inactive."; failed attempts
+**Symptom:** a user suddenly cannot log in — the login page says *"This account
+is locked after too many failed login attempts. Ask an administrator to unlock
+it."* (the 5 wrong attempts themselves show the generic "username and/or
+password ... not correct"; the locked wording starts on the 6th attempt).
+`/accounts/account_inactive/` shows the same locked wording. Failed attempts
 log `lockout: failed login N/5 for user ...` and then
 `lockout: user ... locked after 5 failed login attempts`.
 

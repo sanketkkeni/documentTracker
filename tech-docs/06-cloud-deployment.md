@@ -67,7 +67,9 @@ after **5 failures** for an existing user (web login and `/api/token/`) sets
 `is_active = False` — a permanent lock until an admin reactivates the account
 (`manage.py unlock_user <username>` or Django admin: `/admin/` -> Users list
 `/admin/auth/user/` -> tick Active; `/admin/users/` is a 404). A
-successful login clears the failure counter. See `cloud/lockout/README.md`.
+successful login clears the failure counter. The login page tells a locked user
+*"This account is locked after too many failed login attempts. Ask an
+administrator to unlock it."* See `cloud/lockout/README.md`.
 
 ## Scripts (`cloud/scripts/`)
 
