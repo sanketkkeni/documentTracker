@@ -93,6 +93,21 @@ Zero cost at this scale:
 - Always Free A1 (2 OCPU / 12 GB) is still $0 but capacity in `us-chicago-1`
   never opened; see `always-free.md`.
 
+## FAQ: inactivity and reclamation
+
+- **Is the instance deleted after N days without access?** No. OCI does not
+  reclaim resources for inactivity on Pay-As-You-Go; the Always Free "idle
+  compute reclamation" rule (7 days of low CPU/network -> Oracle may reclaim)
+  applies to Always Free compute shapes (A1 / E2 micro), not the paid
+  `VM.Standard.E5.Flex`.
+- **What does happen after no access?** The idle auto-stop puts the instance in
+  STOPPED about 5 minutes after the last HTTP request (7-minute grace). Data,
+  boot volume and the reserved IP remain; opening the wake URL starts it again.
+- **TLS / DNS:** Caddy renews the Let's Encrypt certificate while running (and
+  re-issues on the next start if it expired while asleep). The DuckDNS record
+  does not expire from inactivity.
+- **Gone for good only if** someone runs `cloud/scripts/9-teardown.ps1`.
+
 ## See also
 
 - `../todo/on-demand-paid-fallback.md` - decisions and wake helper design

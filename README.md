@@ -33,7 +33,7 @@ Documents are visible to the right people: each user has their own account, docu
 - **Pipeline watcher** — live OCR/title phases, progress from real page counters, durable run history with model + key used
 - **Cloud deployment (on demand)** — Oracle Cloud Pay-As-You-Go VM that sleeps when idle and wakes via a serverless OCI Function; Caddy HTTPS, budget alerts, idempotent OCI scripts; typical cost ~$0.02-0.03/month
 - **Multi-user security** — session-cookie auth, ownership scoping, superuser-only reindex, explicit user deletion (reassign or purge)
-- **Login lockout (cloud)** — after 5 failed logins an account is deactivated until an admin unlocks it (`manage.py unlock_user` or Django admin)
+- **Login lockout (cloud)** — after 5 failed logins an account is deactivated until an admin unlocks it (`manage.py unlock_user` or Django admin at `/admin/auth/user/`)
 
 ---
 

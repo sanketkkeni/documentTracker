@@ -65,7 +65,8 @@ a measured **$0.042 per running hour**.
 with `PAPERLESS_APPS=lockout`. It hooks Django's `user_login_failed` signal and
 after **5 failures** for an existing user (web login and `/api/token/`) sets
 `is_active = False` — a permanent lock until an admin reactivates the account
-(`manage.py unlock_user <username>` or Django admin -> Users -> Active). A
+(`manage.py unlock_user <username>` or Django admin: `/admin/` -> Users list
+`/admin/auth/user/` -> tick Active; `/admin/users/` is a 404). A
 successful login clears the failure counter. See `cloud/lockout/README.md`.
 
 ## Scripts (`cloud/scripts/`)

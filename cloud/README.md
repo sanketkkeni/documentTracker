@@ -100,7 +100,10 @@ docker compose exec -T webserver python manage.py unlock_user <username>
 docker compose exec -T webserver python manage.py locked_users
 ```
 
-Or Django admin (`/admin/` -> Users -> tick *Active*). Details: `lockout/README.md`.
+Or Django admin: log in as a superuser, open
+`https://kenidocs.duckdns.org/admin/` (with trailing slash), Users list
+`/admin/auth/user/` (note: `/admin/users/` is a 404), open the user and tick
+*Active*. Details: `lockout/README.md`.
 
 ## Scripts
 
